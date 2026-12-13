@@ -1,0 +1,55 @@
+# JellyOS 1.0
+
+A small, open-source (MIT) **calculator operating system in C11** for scientific calculators, modelled on the
+UI and feature set described in the fx-570CW / fx-991CW user manual: HOME app grid, natural textbook display,
+menus (SETTINGS / CATALOG / TOOLS / FORMAT), 13 apps, exact arithmetic. Includes an **emulator** (X11 + headless).
+
+* Core: plain C11, **no heap, no libc I/O**, libm only. A host needs 3 calls: `jy_key()`, `jy_tick()`, `jy_framebuffer()`.
+* LCD model: 192x64, 3 pixel levels (off / dim / on). 4 text lines at 14 px, 5 px "S" font status bar.
+* Not affiliated with any calculator manufacturer. The font is generated at build time from DejaVu Sans Mono (`tools/genfont.py`).
+
+## Build / run
+    make                 # jelly-shot (headless) + jelly-emu (X11; needs libx11-dev, zlib)
+    ./jelly-emu          # interactive window; mouse on the keys, or keyboard (see below)
+    ./jelly-shot tests/scripts/gallery.txt     # regenerate gallery/*.png from a key script
+    make test | make fuzz | make bench | make check
+
+Keyboard: digits `+ - * / ( ) .` as is; Enter=EXE, Space=OK, Backspace=DEL, Esc=AC, arrows, F1=SHIFT, F2/Tab=ALPHA, F3/h=HOME,
+F4=CATALOG, F5=TOOLS, F6=SETTINGS, b=BACK, s/c/t=sin/cos/tan, r=sqrt, f=fraction, q=x^2, p=power, l=log, n=ln, i=x^-1,
+e=x10^x, a=Ans, v=STO(variables), m=FORMAT, x=x, `~`=(-), d=deg-min-sec. `jelly-emu --keys "ok sqrt 8 right exe"` injects named keys.
+`=` (key FORMAT) types "=" in Spreadsheet / Solver input.
+
+## Apps and features (what is implemented)
+| App | Implemented |
+|---|---|
+| Calculate | Math/Line I/O (4 modes), natural display: fractions, mixed fractions, sqrt, nth root, powers, abs, log_a b, d/dx, integral (adaptive Gauss-Kronrod), summation; **multiline/Line-mode functions `∫(f,a,b,tol)`, `d/dx(f,a,tol)`, `Σ(f,a,b)`, `x√(n,y)` entered as comma-separated arguments**; exact results (fractions, surds, pi multiples); exact special-angle trig and inverse trig; all 4 operator-priority levels incl. implicit multiplication; Ans, variables A-F x y z, STO/RCL/Edit variable list, f(x)/g(x) definitions, Undo, history (up/down), replay editing, insert/overwrite, auto-closed parentheses, nPr/nCr/!/%, deg-min-sec, Pol/Rec, Ran#/RanInt#, Rnd, hyperbolics, engineering symbols (m u n p f k M G T P E), 47 scientific constants, 40 unit conversions (9 categories), error screen with Goto/Cancel |
+| Display Mode | SETTINGS > Calc Settings > Display Mode. **Full** (default, MathI): textbook layout with full-size fractions and stretchy integral, sigma, brackets and roots; shrinks only when needed to fit the 64 px screen. **Compact**: the previous smaller layout |
+| FORMAT menu | Standard, Decimal, Prime factor (with the 1,018,081 rule), Improper/Mixed fraction, ENG notation (with ◀▶ shifting), Sexagesimal, Rect/Polar for complex |
+| SETTINGS | Input/Output, Angle unit, Number format (Fix 0-9, Sci 1-10, Norm 1/2), Engineer symbol, Fraction result, Complex result, Decimal mark, Digit separator, Contrast, Auto power off, MultiLine font, QR version, Reset (settings / variables / all), Get Started (real QR code) |
+| Statistics | 1-var and 2-var editor (+Freq, sort x asc/desc), all sums/means/SD/quartiles, 7 regressions (linear, quad, log, e^, ab^, power, inverse), estimates x^ y^ x^1 x^2, P(/Q(/R(/->t, stat calc screen |
+| Distribution | Normal PD/CD, Inverse normal, Binomial PD/CD, Poisson PD/CD (variable and list input) |
+| Spreadsheet | 5x45 cells, formulas, relative/absolute refs ($), Sum/Min/Max/Mean(range), copy/cut & paste with reference shifting, fill formula / fill value, auto-calc on/off, circular-reference detection, **Grab** (pick a cell to insert its reference) |
+| Table | f(x), g(x), f(x)&g(x), start/end/step, range checks |
+| Equation | simultaneous (2-4 unknowns), polynomial deg 2-4 (exact surd roots for quadratics, complex roots), Solver (numeric, any variable) |
+| Inequality | degree 2-4, four relations, interval output |
+| Complex | a+bi arithmetic, polar form, Arg/Conjg/ReP/ImP, complex sqrt/power/exp/ln |
+| Base-N | Dec/Hex/Bin/Oct, 32-bit two's complement, and/or/xor/xnor/Not/Neg |
+| Matrix / Vector | MatA-D (up to 4x4), VctA-D (2-3 dims), +,-,x, scalar ops, Det, Trn, Ident, inverse, powers, Dot/Angle/UnitV/Abs, cross product, Ans memories |
+| Ratio | a:b=X:d and a:b=c:X |
+| Math Box | dice roll (1-3 dice) and coin toss with 1/10/100/1000 trials and histogram |
+
+## Known gaps / honest caveats
+* I implemented from my reading of the manual, not from a physical device or the official firmware; I skimmed some chapters
+  (Spreadsheet, Distribution, Equation details), so edge-case behaviour (menu wording, exact key sequences, limits) will differ in places.
+* Complex, matrix and vector results are doubles (fractions are recognised only for display). The Solver returns the root nearest the
+  initial value. In Line mode the d/dx tolerance argument is accepted but ignored (a fixed 5-point stencil is used).
+* QR payload is plain text (`JellyOS <ver>|<result>`), not the manufacturer's web-service format. QR encoder verified with OpenCV for v1/3/7/11.
+* Footprint (x86-64 `-Os`, core only): ~137 KB code+rodata, ~12 KB data, ~240 KB bss. RAM is dominated by ~12 `calcscr` instances and
+  per-app static buffers; sharing one instance and trimming history would cut it substantially (not done yet).
+* Speed (this sandbox, -O2): 0.3-1 us per typical expression, 2.3 us for an adaptive integral, `make bench` to reproduce.
+
+## Layout
+    include/jelly.h   host API            src/expr.c     compiler+evaluator   src/num.c      exact math + formatting
+    src/layout.c      natural display     src/editor.c   token editor         src/ui.c       shell, menus, settings
+    src/app_*.c       the 13 apps         src/qr.c       QR encoder           emu/           X11 + headless emulator
+    tests/            unit tests, fuzzer, bench, key-script gallery (golden hashes)

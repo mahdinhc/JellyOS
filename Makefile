@@ -1,0 +1,30 @@
+CC ?= gcc
+CFLAGS ?= -O2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-unused-function
+CORE = src/gfx.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c src/layout.c src/editor.c src/calc.c src/ui.c src/qr.c src/font_data.c src/app_calc.c src/grid.c src/app_stat.c src/widgets.c src/app_dist.c src/app_table.c src/app_eq.c src/app_sheet.c src/app_mat.c src/app_misc.c
+all: jelly-shot jelly-emu
+libjelly.a: $(CORE:.c=.o)
+	$(AR) rcs $@ $^
+%.o: %.c src/core.h include/jelly.h
+	$(CC) $(CFLAGS) -c $< -o $@
+jelly-shot: libjelly.a emu/emu_headless.c emu/emu_ui.c emu/emu_png.c
+	$(CC) $(CFLAGS) -o $@ emu/emu_headless.c emu/emu_ui.c emu/emu_png.c libjelly.a -lz -lm
+jelly-emu: libjelly.a emu/emu_x11.c emu/emu_ui.c emu/emu_png.c
+	$(CC) $(CFLAGS) -o $@ emu/emu_x11.c emu/emu_ui.c emu/emu_png.c libjelly.a -lX11 -lz -lm
+test: tests/test_core.c $(CORE)
+	$(CC) -O1 -g $(CFLAGS) -o test_core tests/test_core.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c -lm && ./test_core
+clean:
+	rm -f bench fuzz
+	rm -f src/*.o libjelly.a jelly-shot jelly-emu test_core bench fuzz
+
+# ---- extra targets ----
+gallery: jelly-shot
+	mkdir -p gallery
+	rm -f gallery/*.png && ./jelly-shot tests/scripts/gallery.txt
+bench: tests/bench.c $(CORE)
+	$(CC) -O2 -std=gnu11 -o bench tests/bench.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c -lm && ./bench
+fuzz: tests/fuzz.c $(CORE)
+	$(CC) -g -O1 -fsanitize=address,undefined -std=gnu11 -o fuzz tests/fuzz.c $(CORE) -lm && ./fuzz 200000 1
+golden: gallery
+	cd gallery && sha256sum *.png > ../tests/golden.sha256
+check: test gallery
+	cd gallery && sha256sum -c ../tests/golden.sha256 --quiet && echo "gallery matches golden hashes"
