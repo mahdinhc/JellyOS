@@ -1,0 +1,15 @@
+@echo off
+setlocal
+
+set CFLAGS=-O2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-unused-function
+set CORE=src\gfx.c src\num.c src\expr.c src\tables.c src\mathx.c src\mem.c src\layout.c src\editor.c src\calc.c src\ui.c src\qr.c src\font_data.c src\app_calc.c src\grid.c src\app_stat.c src\widgets.c src\app_dist.c src\app_table.c src\app_eq.c src\app_sheet.c src\app_mat.c src\app_misc.c
+
+echo Compiling resources...
+windres emu\emu_win32.rc -O coff -o emu\emu_win32.res
+if errorlevel 1 exit /b 1
+
+echo Building jelly-emu.exe...
+gcc %CFLAGS% -mwindows -o jelly-emu.exe emu\emu_win32.c emu\emu_ui.c emu\emu_win32.res %CORE% -lgdi32 -luser32 -lcomctl32 -lm
+if errorlevel 1 exit /b 1
+
+echo Build succeeded: jelly-emu.exe

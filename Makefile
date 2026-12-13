@@ -1,7 +1,14 @@
+ifeq ($(OS),Windows_NT)
+CC := gcc
+endif
 CC ?= gcc
 CFLAGS ?= -O2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-unused-function
 CORE = src/gfx.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c src/layout.c src/editor.c src/calc.c src/ui.c src/qr.c src/font_data.c src/app_calc.c src/grid.c src/app_stat.c src/widgets.c src/app_dist.c src/app_table.c src/app_eq.c src/app_sheet.c src/app_mat.c src/app_misc.c src/xapp.c src/app_graph.c src/app_lin.c src/scenes.c src/app_scenes.c src/app_sky.c src/app_sys.c src/app_prog.c
+ifeq ($(OS),Windows_NT)
+all: jelly-emu.exe
+else
 all: jelly-shot jelly-emu
+endif
 libjelly.a: $(CORE:.c=.o)
 	$(AR) rcs $@ $^
 %.o: %.c src/core.h include/jelly.h
@@ -10,11 +17,15 @@ jelly-shot: libjelly.a emu/emu_headless.c emu/emu_ui.c emu/emu_png.c
 	$(CC) $(CFLAGS) -o $@ emu/emu_headless.c emu/emu_ui.c emu/emu_png.c libjelly.a -lz -lm
 jelly-emu: libjelly.a emu/emu_x11.c emu/emu_ui.c emu/emu_png.c
 	$(CC) $(CFLAGS) -o $@ emu/emu_x11.c emu/emu_ui.c emu/emu_png.c libjelly.a -lX11 -lz -lm
+emu/emu_win32.res: emu/emu_win32.rc emu/emu_win32.manifest
+	windres emu/emu_win32.rc -O coff -o $@
+jelly-emu.exe: libjelly.a emu/emu_win32.c emu/emu_ui.c emu/emu_win32.res
+	$(CC) $(CFLAGS) -mwindows -o $@ emu/emu_win32.c emu/emu_ui.c emu/emu_win32.res libjelly.a -lgdi32 -luser32 -lcomctl32 -lm
 test: tests/test_core.c $(CORE)
 	$(CC) -O1 -g $(CFLAGS) -o test_core tests/test_core.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c -lm && ./test_core
 clean:
 	rm -f bench fuzz
-	rm -f src/*.o libjelly.a jelly-shot jelly-emu test_core bench fuzz
+	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core bench fuzz
 
 # ---- extra targets ----
 gallery: jelly-shot

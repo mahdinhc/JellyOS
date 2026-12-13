@@ -1,6 +1,7 @@
 /* Generic numeric grid editor + helpers shared by Statistics, Matrix, Vector, Distribution, Table. */
 #include "core.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 void fmt_cell(double v, char *buf, int cap) {
   if (isnan(v)) { buf[0] = 0; return; }

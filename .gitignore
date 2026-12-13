@@ -1,0 +1,26 @@
+# Compiled objects, libraries, and resources
+*.o
+*.obj
+*.a
+*.lib
+*.res
+
+# Binaries and build targets
+*.exe
+jelly-emu
+jelly-shot
+test_core
+bench
+fuzz
+
+# Generated outputs and emulator state
+gallery/
+.jellyos.sav
+*.sav
+
+# Debug symbols and IDE/OS artifacts
+*.pdb
+*.ilk
+.vscode/
+.DS_Store
+Thumbs.db
