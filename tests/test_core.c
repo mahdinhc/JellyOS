@@ -48,6 +48,10 @@ int main(void) {
   T("sqrt(2)+1", "1+V[2]"); T("(1+sqrt(2))*(1-sqrt(2))", "-1"); T("1/(1+sqrt(2))", "-1+V[2]"); T("3+", "Syntax ERROR"); T("2)", "Syntax ERROR");
   T("sum{x^2|1|10}", "385"); T("int{x^2|0|3}", "9"); T("int{sin(x)|0|180}", "114.591559");  T("ddx{x^3|2}", "12"); T("5ncr2", "10");
   T("intl(x^2,0,3)", "9"); T("intl(sin(x),0,180,0.00001)", "114.591559"); T("ddxl(x^3,2)", "12"); T("ddxl(x^3,2,0.001)", "12"); T("suml(x^2,1,10)", "385"); T("nrt(3,27)", "3"); T("intl(x,0)", "Argument ERROR");
+  T("MatA+1", "Not Defined"); T("intl(1/x,0,1)", "Time Out"); T("intl(x^2,0,3)", "9"); T("intl(sin(x),0,180)", "114.591559");
+  T("sin(90)", "1"); T("cos(0)", "1"); T("asin(1)", "90"); T("log(100)", "2"); T("2^~1", "[1|2]"); T("8^(1/3)", "2"); T("nrt(3,27)", "3");
+  T("100/3", "[100|3]"); T("0.5+0.25", "[3|4]"); T("5 npr 2", "20"); T("6 ncr 3", "20"); T("abs(~3)", "3"); T("3!", "6"); T("sqrt(9)", "3");
+  T("(1+i)(1-i)", "2"); T("i^2", "-1"); T("sqrt(~1)", "Math ERROR"); T("1/0", "Math ERROR"); T("70!", "Math ERROR"); T("log(0)", "Math ERROR");
   printf("%d/%d passed\n", total - fails, total);
   return fails != 0;
 }

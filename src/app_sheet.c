@@ -9,7 +9,7 @@
 typedef struct { tok t[CT]; uint8_t n, isf, has, err, state; double val; } cell;
 static cell C[NR][NC]; static int cr, cc, top, lc0; static calcscr IN; static int editing, autocalc = 1, showform;
 static int clip_r = -1, clip_c = -1, cut; static int fill_mode; static int grab, gr0, gc0; static int fr0, fc0, fr1, fc1;
-enum { S_EDIT = 0x55000, S_COPY, S_CUT, S_FFORM, S_FVAL, S_DELALL, S_AUTO, S_RECALC, S_SHOW, S_EQ, S_COLON, S_DOLLAR, S_MIN, S_MAX, S_MEAN, S_SUM, S_GRAB };
+enum { S_EDIT = 0x55000, S_COPY, S_CUT, S_FFORM, S_FVAL, S_DELALL, S_AUTO, S_RECALC, S_SHOW, S_EQ, S_COLON, S_DOLLAR, S_MIN, S_MAX, S_MEAN, S_SUM, S_GRAB, S_MEM };
 static int cell_get(int col, int row, jv *o);
 static int eval_cell(int c, int r) {
   cell *k = &C[r][c]; if (!k->has) { k->val = 0; k->err = 0; k->state = 2; return 0; }
@@ -50,7 +50,11 @@ static void paste_to(int r, int c) {
   else { tok t[CT + 24]; int n; if (shift_refs(s->t, s->n, c - clip_c, r - clip_r, t, &n) && n <= CT) { d->isf = 1; d->has = 1; d->n = (uint8_t)n; memcpy(d->t, t, n * sizeof(tok)); d->state = 0; } else { d->has = 1; d->isf = 1; d->n = 1; d->t[0] = TK_DIV; d->state = 0; d->err = E_SYNTAX; } }
   if (autocalc) recalc();
 }
+#define SHEET_MEM 1700
+static int cell_bytes(const cell *k) { return !k->has ? 0 : (k->isf ? (int)k->n + 15 : 14); }
+static int mem_used(void) { int u = 0; for (int r = 0; r < NR; r++) for (int c = 0; c < NC; c++) u += cell_bytes(&C[r][c]); return u; }
 static void commit(void) {
+  { int n = IN.ed.n, isf = n > 0 && IN.ed.t[0] == TK_EQ; int nb = n == 0 ? 0 : (isf ? n - 1 + 15 : 14); if (mem_used() - cell_bytes(&C[cr][cc]) + nb > SHEET_MEM) { ui_error(E_MEM, 0); return; } }
   if (IN.ed.n == 0) { set_cell(cc, cr, NULL, 0); }
   else {
     tok *t = IN.ed.t; int n = IN.ed.n;
@@ -120,13 +124,14 @@ static int s_menu(int id) {
     case S_GRAB: gr0 = cr; gc0 = cc; grab = 1; editing = 0; return 0;
     case S_EDIT: load_edit(); return 0; case S_COPY: clip_r = cr; clip_c = cc; cut = 0; return 0; case S_CUT: clip_r = cr; clip_c = cc; cut = 1; return 0;
     case S_FFORM: fill_mode = 1; ui_input("Range", NULL, 0, fill_cb1, CF_CELLS | CF_EQ); return 1; case S_FVAL: fill_mode = 2; ui_input("Range", NULL, 0, fill_cb1, CF_CELLS | CF_EQ); return 1;
-    case S_DELALL: memset(C, 0, sizeof C); return 0; case S_AUTO: autocalc = !autocalc; if (autocalc) recalc(); return 0; case S_RECALC: recalc(); return 0; case S_SHOW: showform = !showform; return 0;
+    case S_DELALL: memset(C, 0, sizeof C); return 0; case S_AUTO: autocalc = !autocalc; if (autocalc) recalc(); return 0; case S_RECALC: recalc(); return 0; case S_MEM: { static char mb[32]; snprintf(mb, sizeof mb, "%d bytes", SHEET_MEM - mem_used()); ui_message("Available Memory", mb); return 1; } case S_SHOW: showform = !showform; return 0;
   }
   return 0;
 }
-static menuitem ST[8];
+static menuitem ST[12];
 static void s_tools(void) { int n = 0; ST[n++] = (menuitem){ "Edit Cell", S_EDIT, 0, 0 }; ST[n++] = (menuitem){ "Copy & Paste", S_COPY, 0, 0 }; ST[n++] = (menuitem){ "Cut & Paste", S_CUT, 0, 0 }; ST[n++] = (menuitem){ "Fill Formula", S_FFORM, 0, 0 };
-  ST[n++] = (menuitem){ "Fill Value", S_FVAL, 0, 0 }; ST[n++] = (menuitem){ "Delete All", S_DELALL, 0, 0 }; ST[n++] = (menuitem){ autocalc ? "Auto Calc: On" : "Auto Calc: Off", S_AUTO, 0, 0 }; ST[n++] = (menuitem){ autocalc ? "Show: Value" : "Recalculate", autocalc ? S_SHOW : S_RECALC, 0, 0 }; ui_open_tools(ST, n); }
+  ST[n++] = (menuitem){ "Fill Value", S_FVAL, 0, 0 }; ST[n++] = (menuitem){ "Delete All", S_DELALL, 0, 0 }; ST[n++] = (menuitem){ autocalc ? "Auto Calc: On" : "Auto Calc: Off", S_AUTO, 0, 0 };
+  ST[n++] = (menuitem){ showform ? "Show Cell: Value" : "Show Cell: Formula", S_SHOW, 0, 0 }; ST[n++] = (menuitem){ "Recalculate", S_RECALC, 0, 0 }; ST[n++] = (menuitem){ "Available Memory", S_MEM, 0, 0 }; ui_open_tools(ST, n); }
 #define SS(l, t) { l, 0x10000 | (t), 0, 0 }
 static const menuitem SH_CAT[] = { SS("=", TK_EQ), SS(":", TK_COLON), SS("$", TK_DOLLAR), SS("Min(", TK_FUNC0 + FN_SMIN), SS("Max(", TK_FUNC0 + FN_SMAX), SS("Mean(", TK_FUNC0 + FN_SMEAN), SS("Sum(", TK_FUNC0 + FN_SSUM), { "Grab", S_GRAB, 0, 0 } };
 static const menuitem SH_ALL[] = { { "Spreadsheet", 0, SH_CAT, 8 } };

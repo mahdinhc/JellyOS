@@ -10,7 +10,7 @@ int (*jy_stat_hook)(int, const jv *, jv *) = NULL;
 int (*jy_cell_hook)(int, int, jv *) = NULL;
 int jy_base_mode = 0;
 const char *const jy_err_name[] = { "", "Syntax ERROR", "Math ERROR", "Stack ERROR", "Argument ERROR",
-  "Dimension ERROR", "Variable ERROR", "Range ERROR", "Circular ERROR", "Memory ERROR" };
+  "Dimension ERROR", "Variable ERROR", "Range ERROR", "Circular ERROR", "Memory ERROR", "Not Defined", "Time Out" };
 
 /* ---------- random (xorshift32) ---------- */
 double jy_rand(void) {
@@ -531,7 +531,7 @@ static int integrate(const ast *a, int fi, double lo, double hi, double *out) {
   static const double xgk[8] = { 0.991455371120812639206854697526329, 0.949107912342758524526189684047851, 0.864864423359769072789712788640926, 0.741531185599394439863864773280788, 0.586087235467691130294144838258730, 0.405845151377397166906606412076961, 0.207784955007898467600689403773245, 0.000000000000000000000000000000000 };
   static const double wgk[8] = { 0.022935322010529224963732008058970, 0.063092092629978553290700663189204, 0.104790010322250183839876322541518, 0.140653259715525918745189590510238, 0.169004726639267902826583426598550, 0.190350578064785409913256402421014, 0.204432940075298892414161999234649, 0.209482141084727828012999174891714 };
   static const double wg[4] = { 0.129484966168869693270611432679082, 0.279705391489276667901467771423780, 0.381830050505118944950369775488975, 0.417959183673469387755102040816327 };
-  struct seg { double a, b, I, err; } st[64]; int ns = 0; double total = 0;
+  struct seg { double a, b, I, err; } st[64]; int ns = 0, conv = 0; double total = 0, lasterr = 0;
   #define GK(A, B, RI, RE) do { double c = 0.5 * ((A) + (B)), h = 0.5 * ((B) - (A)), fc, f1, f2, rk, rg; int e_; \
     if ((e_ = eval_numeric_fn(a, fi, c, &fc))) return e_; rk = fc * wgk[7]; rg = fc * wg[3]; \
     for (int j = 0; j < 7; j++) { double dx = h * xgk[j]; if ((e_ = eval_numeric_fn(a, fi, c - dx, &f1)) || (e_ = eval_numeric_fn(a, fi, c + dx, &f2))) return e_; \
@@ -543,12 +543,12 @@ static int integrate(const ast *a, int fi, double lo, double hi, double *out) {
   for (int i = 0; i < 4; i++) { st[ns].a = lo + (hi - lo) * i / 4; st[ns].b = lo + (hi - lo) * (i + 1) / 4; GK(st[ns].a, st[ns].b, st[ns].I, st[ns].err); ns++; }
   for (int it = 0; it < 28; it++) {
     total = 0; double err = 0; int w = 0; for (int i = 0; i < ns; i++) { total += st[i].I; err += st[i].err; if (st[i].err > st[w].err) w = i; }
-    if (err <= INT_TOL * (fabs(total) > 1e-3 ? fabs(total) : 1e-3) || ns >= 62) break;
+    if (err <= INT_TOL * (fabs(total) > 1e-3 ? fabs(total) : 1e-3)) { conv = 1; break; } lasterr = err; if (ns >= 62) break;
     double m = 0.5 * (st[w].a + st[w].b); struct seg l = { st[w].a, m, 0, 0 }, r = { m, st[w].b, 0, 0 };
     GK(l.a, l.b, l.I, l.err); GK(r.a, r.b, r.I, r.err); st[w] = l; st[ns++] = r;
   }
   total = 0; for (int i = 0; i < ns; i++) total += st[i].I;
-  *out = sign * total; return isfinite(total) ? E_OK : E_MATH;
+  *out = sign * total; if (!isfinite(total)) return E_MATH; if (!conv && lasterr > 1e-6 * (fabs(total) > 1e-3 ? fabs(total) : 1e-3)) return E_TIME; return E_OK;
 }
 static int apply_post(int t, const jv *a, jv *o) {
   switch (t) {
@@ -573,7 +573,7 @@ static int apply_post(int t, const jv *a, jv *o) {
 static int ev_call_user(const ast *unused, int which, const jv *arg, jv *o) {
   (void)unused;
   const tok *t = which ? M.gx : M.fx; int n = which ? M.gxn : M.fxn;
-  if (n == 0) return E_SYNTAX;
+  if (n == 0) return E_NDEF;
   if (jy_eval_depth > 3) return E_CIRC;
   static ast ua[4]; ast *ca = &ua[jy_eval_depth]; jy_eval_depth++;
   int e = jy_compile(t, n, ca, jy_flags_active);
@@ -604,8 +604,8 @@ static int evn(const ast *a, const node *nd, jv *o) {
     case N_I: jv_cplx(o, 0, 1); return E_OK;
     case N_RAN: jv_rat(o, (i64)llround(jy_rand() * 1000), 1000); return E_OK;
     case N_CONSTK: jv_real(o, SCONST[nd->sub].val); return E_OK;
-    case N_MATV: { int k = nd->sub; if (k < 5 && M.matdef[k]) { o->t = V_MAT; o->ex = 0; o->rows = M.matr[k]; o->cols = M.matc[k]; o->x = o->y = 0; memcpy(o->m, M.mat[k], sizeof o->m); return E_OK; } return E_VAR; }
-    case N_VECV: { int k = nd->sub; if (k < 5 && M.vecdef[k]) { o->t = V_VEC; o->ex = 0; o->rows = 1; o->cols = M.vecn[k]; o->x = o->y = 0; memset(o->m, 0, sizeof o->m); memcpy(o->m, M.vec[k], M.vecn[k] * sizeof(double)); return E_OK; } return E_VAR; }
+    case N_MATV: { int k = nd->sub; if (k < 5 && M.matdef[k]) { o->t = V_MAT; o->ex = 0; o->rows = M.matr[k]; o->cols = M.matc[k]; o->x = o->y = 0; memcpy(o->m, M.mat[k], sizeof o->m); return E_OK; } return E_NDEF; }
+    case N_VECV: { int k = nd->sub; if (k < 5 && M.vecdef[k]) { o->t = V_VEC; o->ex = 0; o->rows = 1; o->cols = M.vecn[k]; o->x = o->y = 0; memset(o->m, 0, sizeof o->m); memcpy(o->m, M.vec[k], M.vecn[k] * sizeof(double)); return E_OK; } return E_NDEF; }
     case N_STAT: if (!jy_stat_hook) return E_SYNTAX; if (nd->a[0]) { if ((e = ev(a, nd->a[0], &x))) return e; return jy_stat_hook(nd->sub, &x, o); } return jy_stat_hook(nd->sub, NULL, o);
     case N_STATPOST: { if ((e = ev(a, nd->a[0], &x))) return e; if (!jy_stat_hook) return E_SYNTAX; return jy_stat_hook(100 + nd->sub, &x, o); }
     case N_CELL: {

@@ -568,11 +568,20 @@ key down
 key down
 key ok
 key ok
+key down
+key down
+key down
 key ok
-key exe
-key exe
-key exe
+key down
+key ok
 shot gallery/33_math_box_dice.png lcd
+key ac
+key up
+key ok
+shot gallery/46_math_box_list.png lcd
+key ac
+key ac
+key ac
 key home
 key left
 key left

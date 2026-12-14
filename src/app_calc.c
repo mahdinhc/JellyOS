@@ -62,8 +62,11 @@ static void bn_key(int k) {
 }
 static void bn_draw(void) { cs_draw(&BN); }
 #define BI(l, t) { l, 0x10000 | (t), 0, 0 }
-static const menuitem BN_CAT[] = { BI("and", TK_AND), BI("or", TK_OR), BI("xor", TK_XOR), BI("xnor", TK_XNOR), BI("Not(", TK_FUNC0 + FN_NOT), BI("Neg(", TK_FUNC0 + FN_NEGB), BI("d (Dec prefix)", TK_BD), BI("h (Hex prefix)", TK_BH), BI("b (Bin prefix)", TK_BB), BI("o (Oct prefix)", TK_BO) };
-static void bn_catalog(void) { g_cs = &BN; ui_open_catalog(&BN, NULL, 0); }
+static const menuitem BN_PFX[] = { BI("Decimal(d)", TK_BD), BI("Hexadecimal(h)", TK_BH), BI("Binary(b)", TK_BB), BI("Octal(o)", TK_BO) };
+static const menuitem BN_HEX[] = { BI("A", TK_HEX0), BI("B", TK_HEX0 + 1), BI("C", TK_HEX0 + 2), BI("D", TK_HEX0 + 3), BI("E", TK_HEX0 + 4), BI("F", TK_HEX0 + 5) };
+static const menuitem BN_LOG[] = { BI("Neg", TK_FUNC0 + FN_NEGB), BI("Not", TK_FUNC0 + FN_NOT), BI("and", TK_AND), BI("or", TK_OR), BI("xor", TK_XOR), BI("xnor", TK_XNOR) };
+static const menuitem BN_CAT[] = { { "Base Prefix", 0, BN_PFX, 4 }, { "Hex Value", 0, BN_HEX, 6 }, { "Logic Operation", 0, BN_LOG, 6 } };
+static void bn_catalog(void) { g_cs = &BN; ui_menu_open("CATALOG", BN_CAT, 3, 0); }
 static const menuitem BN_TOOLS[] = { { "Dec", A_BASE, 0, 0 }, { "Hex", A_BASE + 1, 0, 0 }, { "Bin", A_BASE + 2, 0, 0 }, { "Oct", A_BASE + 3, 0, 0 }, { "Undo", A_UNDO, 0, 0 } };
 static void bn_tools(void) { g_cs = &BN; ui_open_tools(BN_TOOLS, 5); }
 static int bn_menu(int id) {

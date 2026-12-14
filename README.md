@@ -6,7 +6,7 @@ menus (SETTINGS / CATALOG / TOOLS / FORMAT), 13 apps, exact arithmetic. Includes
 
 * Core: plain C11, **no heap, no libc I/O**, libm only. A host needs 3 calls: `jy_key()`, `jy_tick()`, `jy_framebuffer()`.
 * LCD model: 192x64, 3 pixel levels (off / dim / on). 4 text lines at 14 px, 5 px "S" font status bar.
-* Not affiliated with any calculator manufacturer. The font is generated at build time from DejaVu Sans Mono (`tools/genfont.py`).
+* Not affiliated with any calculator manufacturer. Fonts are generated at build time by `tools/genfont.py`: the large font from Liberation Mono 12 px, the two small fonts from the hand-drawn 5x7 set in `tools/font5x7.txt`. HOME icons and status indicators are original artwork drawn in `src/ui.c`.
 
 ## Build / run
     make                 # jelly-shot (headless) + jelly-emu (X11; needs libx11-dev, zlib)
@@ -36,9 +36,14 @@ e=x10^x, a=Ans, v=STO(variables), m=FORMAT, x=x, `~`=(-), d=deg-min-sec. `jelly-
 | Base-N | Dec/Hex/Bin/Oct, 32-bit two's complement, and/or/xor/xnor/Not/Neg |
 | Matrix / Vector | MatA-D (up to 4x4), VctA-D (2-3 dims), +,-,x, scalar ops, Det, Trn, Ident, inverse, powers, Dot/Angle/UnitV/Abs, cross product, Ans memories |
 | Ratio | a:b=X:d and a:b=c:X |
-| Math Box | dice roll (1-3 dice) and coin toss with 1/10/100/1000 trials and histogram |
+| Math Box | Dice Roll / Coin Toss (1-3 dice or coins), Attempts 1-250, Same Result Off/#1-#3 (repeatable), result as List or Relative Freq (Sum/Difference for 2 dice) |
 
 ## Known gaps / honest caveats
+* Not implemented: low-battery screen and solar indicator (no hardware to read), QR codes split over several symbols (n/m), the manual's 23-digit internal
+  precision (values are doubles, about 15-16 digits), Distribution "Time Out" (its loops always terminate here). "Time Out" is raised by
+  integration that fails to converge; "Not Defined" by undefined f(x)/g(x) and undimensioned matrices/vectors.
+* Equation: Complex Roots On/Off (TOOLS), quadratic Min/Max coordinates and cubic local extrema are implemented from the manual text.
+* Spreadsheet follows the manual's 1,700-byte memory model (constants 14 bytes, formulas length+15) and has Available Memory.
 * I implemented from my reading of the manual, not from a physical device or the official firmware; I skimmed some chapters
   (Spreadsheet, Distribution, Equation details), so edge-case behaviour (menu wording, exact key sequences, limits) will differ in places.
 * Complex, matrix and vector results are doubles (fractions are recognised only for display). The Solver returns the root nearest the

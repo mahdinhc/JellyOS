@@ -84,6 +84,7 @@ static void radio_apply(int cb, int i) {
     case R_ENG: s->eng_sym = i == 0; break; case R_FRAC: s->frac_mixed = i == 0; break; case R_CPLX: s->cplx_polar = (uint8_t)i; break;
     case R_DEC: s->dec_comma = (uint8_t)i; break; case R_SEP: s->dig_sep = i == 0; break; case R_AUTOOFF: s->auto_off = (uint8_t)i; break;
     case R_FONT: s->ml_small = (uint8_t)i; break; case R_DISP: s->compact = (uint8_t)i; break; case R_QR: s->qr_ver = i == 0 ? 3 : 11; break;
+    default: if (cb >= 0x53000 && APPS[g_app]->menu) APPS[g_app]->menu(cb); break;
   }
 }
 
@@ -172,44 +173,95 @@ void ui_message(const char *l1, const char *l2) { msg1 = l1; msg2 = l2; g_overla
 void ui_confirm(const char *m, int id) { msg1 = m; confirm_id = id; g_overlay = OV_CONFIRM; }
 
 /* ------------------------------------------------ status bar */
+/* 3x5 glyphs for the boxed status indicators (rows, MSB = left of 3 columns) */
+static const uint8_t MG[][5] = {
+  /* D */ {6,5,5,5,6}, /* R */ {6,5,6,5,5}, /* G */ {3,4,5,5,3}, /* S */ {3,4,2,1,6}, /* A */ {2,5,7,5,5},
+};
+/* boxed indicator: filled 5x7 box with knocked-out letter (inv) or 1px outlined box with letter */
+static int st_box(int x, int g, int inv) {
+  gfx_fill(x, 0, 5, 7, inv ? 2 : 0);
+  if (!inv) gfx_rect(x, 0, 5, 7, 2);
+  for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) if (MG[g][j] & (4 >> i)) gfx_px(x + 1 + i, 1 + j, inv ? 0 : 2);
+  return x + 7;
+}
+/* "Math" indicator: radical sign + dotted box, 11x7 */
+static int st_math(int x) {
+  static const char *R[7] = { "....#######", "....#......", "....#.#.#.#", "#...#......", ".#..#.#.#.#", "..#.#......", "...##.#.#.#" };
+  for (int j = 0; j < 7; j++) for (int i = 0; i < 11; i++) if (R[j][i] == '#') gfx_px(x + i, j, 2);
+  return x + 13;
+}
+/* battery (low) and solar glyphs, 11x7 */
+static int st_batt(int x) {
+  gfx_rect(x, 1, 9, 5, 2); gfx_fill(x + 9, 2, 2, 3, 2); gfx_fill(x + 2, 3, 2, 1, 2); return x + 13;
+}
 void ui_status(void) {
   const jy_font *f = &jy_fontS; int x = 1;
   gfx_fill(0, 0, JY_LCD_W, 8, 0);
-  if (g_shift) { gfx_fill(x, 0, 6, 7, 2); gfx_char(f, x + 1, 0, 'S', 0); x += 8; }
-  if (g_alpha) { gfx_fill(x, 0, 6, 7, 2); gfx_char(f, x + 1, 0, 'A', 0); x += 8; }
+  if (g_shift) x = st_box(x, 3, 1);
+  if (g_alpha) x = st_box(x, 4, 1);
   if (g_screen == SC_APP) {
-    if (M.st.io < IO_LL) { gfx_text(f, x, 0, "\xe2\x88\x9a", 2); gfx_fill(x + 4, 1, 4, 5, 2); x += 10; }
-    gfx_fill(x, 0, 6, 7, 2); gfx_char(f, x + 1, 0, M.st.angle == ANG_DEG ? 'D' : M.st.angle == ANG_RAD ? 'R' : 'G', 0); x += 9;
-    if (M.st.fmt == FMT_FIX) { gfx_text(f, x, 0, "FIX", 2); x += 14; } else if (M.st.fmt == FMT_SCI) { gfx_text(f, x, 0, "SCI", 2); x += 14; }
-    if (M.st.eng_sym) { gfx_text(f, x, 0, "E", 2); x += 6; }
-    if (g_app == APP_CPLX || M.st.cplx_polar || 1) { if (M.st.cplx_polar) gfx_text(f, x, 0, "\xe2\x88\xa0", 2); else gfx_text(f, x, 0, "i", 2); x += 6; }
-    if (g_app == APP_BASE) { extern int jy_base_mode; gfx_fill(x, 0, 6, 7, 2); gfx_char(f, x + 1, 0, "dHbo"[jy_base_mode], 0); x += 9; }
+    if (M.st.io < IO_LL) x = st_math(x);
+    x = st_box(x, M.st.angle == ANG_DEG ? 0 : M.st.angle == ANG_RAD ? 1 : 2, 0);
+    if (M.st.fmt == FMT_FIX) { gfx_text(f, x, 0, "FIX", 2); x += 18; } else if (M.st.fmt == FMT_SCI) { gfx_text(f, x, 0, "SCI", 2); x += 18; }
+    if (M.st.eng_sym) { gfx_text(f, x, 0, "E", 2); x += 8; }
+    if (g_app == APP_CPLX || g_app == APP_CALC) { if (M.st.cplx_polar) gfx_text(f, x, 0, "\xe2\x88\xa0", 2); else gfx_text(f, x, 0, "i", 2); x += 8; }
+    if (g_app == APP_BASE) { extern int jy_base_mode; static const char *BN[4] = { "Dec", "Hex", "Bin", "Oct" }; gfx_text(f, x, 0, BN[jy_base_mode & 3], 2); x += 18; }
     if (g_cs && g_cs->nh && g_overlay == 0 && (g_app == APP_CALC || g_app == APP_CPLX || g_app == APP_BASE || g_app == APP_MAT || g_app == APP_VEC)) {
       if (g_cs->shown && g_cs->hview + 1 < g_cs->nh) gfx_tri(JY_LCD_W - 12, 2, 0, 3, 2);
       if (g_cs->shown && g_cs->hview > 0) gfx_tri(JY_LCD_W - 6, 2, 1, 3, 2);
       else if (!g_cs->shown) gfx_tri(JY_LCD_W - 12, 2, 0, 3, 2);
     }
   }
+  (void)st_batt;
   gfx_hline(0, JY_LCD_W - 1, 7, 0);
 }
 /* ------------------------------------------------ HOME */
-static void icon(int k, int x, int y) { /* 24x16 pictograms */
-  const jy_font *f = &jy_fontM;
+static void art(int x, int y, const char *const *r, int n, int c) {
+  for (int j = 0; j < n; j++) for (int i = 0; r[j][i]; i++) if (r[j][i] == '#') gfx_px(x + i, y + j, c); else if (r[j][i] == 'o') gfx_px(x + i, y + j, 1);
+}
+static void ring(int cx, int cy, int r, int c) {
+  for (int a = 0; a < 64; a++) { double t = a * 3.14159265 / 32; gfx_px(cx + (int)lround(r * cos(t)), cy + (int)lround(r * sin(t)), c); }
+}
+static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
+  static const char *PL[] = { "..#..", "..#..", "#####", "..#..", "..#.." };
+  static const char *TM[] = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
+  static const char *DV[] = { "..#..", ".....", "#####", ".....", "..#.." };
+  static const char *EQ[] = { ".....", "#####", ".....", "#####", "....." };
+  static const char *TX[] = { "#.#", ".#.", ".#.", "#.#" };
+  static const char *TF[] = { ".##", "#..", "###", "#.." };
+  static const char *RAD[] = { "....#########", "....#", "#...#", ".#..#", "..#.#", "...##" };
+  (void)RAD;
+  const jy_font *S = &jy_fontS;
   switch (k) {
-    case APP_CALC: gfx_text(f, x + 2, y, "+\xc3\x97", 2); gfx_text(f, x + 2, y + 8, "\xc3\xb7=", 2); break;
-    case APP_STAT: for (int i = 0; i < 5; i++) gfx_fill(x + 2 + i * 4, y + 14 - (2 + (i == 2 ? 10 : i == 1 || i == 3 ? 7 : 3)), 3, 2 + (i == 2 ? 10 : i == 1 || i == 3 ? 7 : 3), 2); gfx_hline(x, x + 23, y + 15, 2); break;
-    case APP_DIST: for (int i = 0; i < 22; i++) { double u = (i - 11) / 5.0; int h = (int)(14 * exp(-u * u / 2)); gfx_vline(x + 1 + i, y + 15 - h, y + 15, 2); } break;
-    case APP_SHEET: gfx_rect(x + 1, y, 22, 16, 2); for (int i = 1; i < 3; i++) { gfx_vline(x + 1 + i * 7, y, y + 15, 2); gfx_hline(x + 1, x + 22, y + i * 5 + 1, 2); } break;
-    case APP_TABLE: gfx_rect(x + 1, y, 22, 16, 2); gfx_vline(x + 11, y, y + 15, 2); gfx_hline(x + 1, x + 22, y + 5, 2); gfx_hline(x + 1, x + 22, y + 10, 2); gfx_text(&jy_fontS, x + 4, y - 1, "x", 2); gfx_text(&jy_fontS, x + 14, y - 1, "f", 2); break;
-    case APP_EQ: gfx_text(f, x + 1, y + 3, "x=", 2); gfx_text(f, x + 13, y + 3, "?", 2); break;
-    case APP_INEQ: gfx_text(&jy_fontL, x + 1, y + 1, "x", 2); gfx_text(&jy_fontL, x + 11, y + 1, "\xe2\x89\xa4", 2); break;
-    case APP_CPLX: gfx_text(&jy_fontL, x + 2, y + 1, "a+bi", 2); break;
-    case APP_BASE: gfx_text(&jy_fontL, x + 1, y + 1, "10", 2); gfx_text(&jy_fontS, x + 16, y + 9, "2", 2); break;
-    case APP_MAT: gfx_vline(x + 2, y, y + 15, 2); gfx_vline(x + 21, y, y + 15, 2); gfx_hline(x + 2, x + 4, y, 2); gfx_hline(x + 2, x + 4, y + 15, 2); gfx_hline(x + 19, x + 21, y, 2); gfx_hline(x + 19, x + 21, y + 15, 2);
-      for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) gfx_fill(x + 6 + j * 5, y + 4 + i * 6, 3, 3, 2); break;
-    case APP_VEC: gfx_line(x + 2, y + 14, x + 20, y + 2, 2); gfx_line(x + 20, y + 2, x + 14, y + 2, 2); gfx_line(x + 20, y + 2, x + 19, y + 8, 2); break;
-    case APP_RATIO: gfx_text(f, x + 1, y + 3, "A:B", 2); break;
-    case APP_MBOX: gfx_rect(x + 3, y, 16, 16, 2); gfx_fill(x + 6, y + 3, 3, 3, 2); gfx_fill(x + 12, y + 9, 3, 3, 2); gfx_fill(x + 12, y + 3, 3, 3, 2); gfx_fill(x + 6, y + 9, 3, 3, 2); break;
+    case APP_CALC: art(x + 3, y + 1, PL, 5, 2); art(x + 16, y + 1, TM, 5, 2); art(x + 3, y + 10, DV, 5, 2); art(x + 16, y + 10, EQ, 5, 2); break;
+    case APP_STAT: { static const int H[5] = { 5, 9, 14, 8, 4 };
+      for (int i = 0; i < 5; i++) { gfx_fill(x + 2 + i * 4, y + 14 - H[i] + 1, 3, H[i], 2); gfx_fill(x + 3 + i * 4, y + 15 - H[i] + 1, 1, H[i] - 1, 1); }
+      gfx_hline(x, x + 23, y + 15, 2); break; }
+    case APP_DIST: { int prev = -1;
+      for (int i = 0; i < 23; i++) { double u = (i - 11) / 4.2; int h = (int)lround(13 * exp(-u * u / 2)); int yy = y + 14 - h;
+        gfx_px(x + 1 + i, yy, 2); if (prev >= 0) gfx_vline(x + 1 + i, prev, yy, 2); prev = yy; }
+      gfx_hline(x, x + 23, y + 15, 2); gfx_vline(x + 12, y + 3, y + 14, 1); break; }
+    case APP_SHEET: gfx_fill(x + 1, y, 22, 4, 1); gfx_fill(x + 1, y, 5, 16, 1); gfx_rect(x + 1, y, 22, 16, 2);
+      gfx_hline(x + 1, x + 22, y + 4, 2); gfx_hline(x + 1, x + 22, y + 8, 2); gfx_hline(x + 1, x + 22, y + 12, 2);
+      gfx_vline(x + 6, y, y + 15, 2); gfx_vline(x + 12, y, y + 15, 2); gfx_vline(x + 17, y, y + 15, 2); break;
+    case APP_TABLE: gfx_fill(x + 1, y, 22, 5, 1); gfx_rect(x + 1, y, 22, 16, 2); gfx_vline(x + 12, y, y + 15, 2);
+      gfx_hline(x + 1, x + 22, y + 5, 2); gfx_hline(x + 1, x + 22, y + 10, 2); art(x + 5, y + 1, TX, 4, 2); art(x + 16, y + 1, TF, 4, 2);
+      gfx_hline(x + 4, x + 8, y + 7, 1); gfx_hline(x + 15, x + 19, y + 7, 1); gfx_hline(x + 4, x + 8, y + 12, 1); gfx_hline(x + 15, x + 19, y + 12, 1); break;
+    case APP_EQ: gfx_text(S, x + 2, y + 1, "XY=0", 2); gfx_hline(x + 1, x + 22, y + 10, 2); gfx_hline(x + 1, x + 22, y + 12, 2); break;
+    case APP_INEQ: gfx_text(S, x + 2, y + 1, "XY>0", 2); gfx_hline(x + 1, x + 22, y + 10, 2); gfx_hline(x + 1, x + 22, y + 12, 2); break;
+    case APP_CPLX: gfx_fill(x + 1, y + 2, 10, 12, 2); gfx_char(S, x + 3, y + 4, 'i', 0); gfx_rect(x + 13, y + 2, 10, 12, 2); gfx_char(S, x + 15, y + 4, 0x2220, 2); break;
+    case APP_BASE: gfx_text(S, x + 3, y, "2", 2); gfx_text(S, x + 13, y, "8", 2); gfx_text(S, x + 1, y + 9, "10", 2); gfx_text(S, x + 13, y + 9, "16", 2);
+      gfx_hline(x + 1, x + 22, y + 8, 1); break;
+    case APP_MAT: gfx_vline(x + 3, y, y + 15, 2); gfx_vline(x + 20, y, y + 15, 2);
+      gfx_hline(x + 3, x + 6, y, 2); gfx_hline(x + 3, x + 6, y + 15, 2); gfx_hline(x + 17, x + 20, y, 2); gfx_hline(x + 17, x + 20, y + 15, 2);
+      for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) gfx_fill(x + 7 + j * 6, y + 3 + i * 6, 4, 4, 2); break;
+    case APP_VEC: gfx_vline(x + 2, y, y + 15, 1); gfx_hline(x + 2, x + 23, y + 15, 1);
+      gfx_line(x + 3, y + 14, x + 19, y + 3, 2); gfx_line(x + 3, y + 13, x + 19, y + 2, 2);
+      gfx_line(x + 20, y + 1, x + 13, y + 2, 2); gfx_line(x + 20, y + 1, x + 18, y + 8, 2); gfx_line(x + 13, y + 2, x + 18, y + 8, 2); gfx_fill(x + 17, y + 2, 2, 3, 2); break;
+    case APP_RATIO: gfx_rect(x + 1, y + 4, 8, 8, 2); gfx_fill(x + 11, y + 5, 2, 2, 2); gfx_fill(x + 11, y + 9, 2, 2, 2); gfx_rect(x + 15, y + 4, 8, 8, 2); gfx_fill(x + 17, y + 6, 4, 4, 1); break;
+    case APP_MBOX: gfx_rect(x + 1, y + 1, 12, 12, 2); gfx_rect(x + 2, y + 2, 10, 10, 1);
+      gfx_fill(x + 4, y + 4, 2, 2, 2); gfx_fill(x + 7, y + 7, 2, 2, 2); gfx_fill(x + 9, y + 3, 2, 2, 2); gfx_fill(x + 3, y + 9, 2, 2, 2);
+      ring(x + 18, y + 10, 5, 2); ring(x + 18, y + 10, 3, 1); gfx_fill(x + 17, y + 9, 2, 2, 2); break;
   }
 }
 static void home_draw(void) {
@@ -219,7 +271,7 @@ static void home_draw(void) {
     int x = 6 + c * 62, y = 11 + r * 27;
     icon(k, x + 16, y);
     const char *nm = APP_NAME[k]; int w = gfx_text_w(&jy_fontS, nm); gfx_text(&jy_fontS, x + 28 - w / 2, y + 18, nm, 2);
-    if (k == home_sel) gfx_invert(x + 2, y - 2, 56, 27);
+    if (k == home_sel) gfx_invert(x + 2, y - 2, 56, 28);
   }
   if (top > 0) gfx_tri(JY_LCD_W - 8, 10, 0, 3, 2); if (top < 3) gfx_tri(JY_LCD_W - 8, 58, 1, 3, 2);
 }
@@ -259,7 +311,7 @@ bool ui_menu_key(int key) {
     case JK_BACK: md--; if (!md) g_overlay = OV_NONE; return true;
     case JK_AC: md = 0; g_overlay = OV_NONE; return true;
     case JK_OK: case JK_EXE: case JK_RIGHT: {
-      if (m->radio) { if (key == JK_RIGHT) return true; int cb = m->cb, i = m->sel; m->rsel = i; md--; radio_apply(cb, i); g_picked = i; if (!md) g_overlay = OV_NONE; return true; }
+      if (m->radio) { if (key == JK_RIGHT) return true; int cb = m->cb, i = m->sel; m->rsel = i; md--; g_picked = i; radio_apply(cb, i); if (!md) g_overlay = OV_NONE; return true; }
       const menuitem *it = &m->items[m->sel];
       if (it->sub) { if (md == 1 && m->title && !strcmp(m->title, "Variables")) var_sel = m->sel; push_menu(it->label, it->sub, it->nsub); return true; }
       if (key == JK_RIGHT) return true;

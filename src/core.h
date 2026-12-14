@@ -39,7 +39,7 @@ enum { FN_SIN, FN_COS, FN_TAN, FN_ASIN, FN_ACOS, FN_ATAN, FN_SINH, FN_COSH, FN_T
   FN_ARGU, FN_SSUM, FN_SMIN, FN_SMAX, FN_SMEAN, FN_DDXL, FN_INTL, FN_SUML, FN_NRTL, FN_COUNT };
 
 /* ===================== errors ===================== */
-enum { E_OK = 0, E_SYNTAX, E_MATH, E_STACK, E_ARG, E_DIM, E_VAR, E_RANGE, E_CIRC, E_MEM };
+enum { E_OK = 0, E_SYNTAX, E_MATH, E_STACK, E_ARG, E_DIM, E_VAR, E_RANGE, E_CIRC, E_MEM, E_NDEF, E_TIME };
 extern const char *const jy_err_name[];
 
 /* ===================== values ===================== */

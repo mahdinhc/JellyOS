@@ -72,11 +72,11 @@ static int basic(tok t, int size, int x, int yb, int draw, int lvl, int *pa, int
   const jy_font *f = lay_font(size); char buf[2]; int a = FB_[size], d = FH[size] - FB_[size];
   if (t == TK_SUB || t == TK_NEG) {
     int w = size == 0 ? 7 : size == 1 ? 5 : 4;
-    if (draw) { int y = yb - axis(size); gfx_hline(x + 1, x + w - 2, y, lvl); if (size == 0) gfx_hline(x + 1, x + w - 2, y + 1, lvl); }
+    if (draw) { int y = yb - axis(size); gfx_hline(x + 1, x + w - 2, y, lvl); }
     *pa = cmax(*pa, a); *pd = cmax(*pd, d); return w;
   }
   if (t == TK_ADD || t == TK_MUL || t == TK_DIV) {
-    int w = size == 0 ? 10 : size == 1 ? 8 : 6, a = size == 0 ? 2 : 1, cy = yb - axis(size), cx = x + w / 2, th = size == 0 ? 2 : 1;
+    int w = size == 0 ? 10 : size == 1 ? 8 : 6, a = size == 0 ? 2 : 1, cy = yb - axis(size), cx = x + w / 2, th = 1;
     if (draw) {
       if (t == TK_ADD) { for (int k = 0; k < th; k++) { gfx_hline(cx - a - 1, cx + a + 1, cy + k, lvl); gfx_vline(cx + k - (th > 1 ? 0 : 0), cy - a - 1, cy + a + 1 + (th > 1 ? 1 : 0), lvl); } }
       else if (t == TK_MUL) { for (int k = 0; k < th; k++) { gfx_line(cx - a - 1 + k, cy - a - 1, cx + a + 1 + k, cy + a + 1, lvl); gfx_line(cx - a - 1 + k, cy + a + 1, cx + a + 1 + k, cy - a - 1, lvl); } }

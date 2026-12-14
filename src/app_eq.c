@@ -5,11 +5,12 @@
 
 enum { Q_S2 = 0x53000, Q_S3, Q_S4, Q_P2, Q_P3, Q_P4, Q_SOLVER, Q_MENU, I_D2 = 0x54000, I_D3, I_D4, I_GT = 0x54100, I_LT, I_GE, I_LE };
 enum { QS_NONE, QS_GRID, QS_FORM, QS_RES, QS_EQIN, QS_VARS };
-static int qs, qkind; static double QD[4 * 5]; static grid G; static form F; static resview RV;
+static int qs, qkind, croots = 1; /* Complex Roots setting (Polynomial) */
+enum { Q_CROOT = 0x53100, Q_CROOT_PICK = 0x53110 }; static double QD[4 * 5]; static grid G; static form F; static resview RV;
 static const char *const HS[] = { "a", "b", "c", "d", "e" }, *const PL[] = { "a", "b", "c", "d", "e" };
 static tok EQ[TK_MAXLEN]; static int eqn, eqpos, nvars, vidx[9]; static const char *const VN = "ABCDEFxyz";
 static char vlab[9][4]; static const char *vptr[9];
-static menuitem QM[3], QSIM[3], QPOLY[3], QTOP[3];
+static menuitem QM[4], QSIM[3], QPOLY[3], QTOP[3];
 static void q_menu_open(void) { QSIM[0] = (menuitem){ "2 unknowns", Q_S2, 0, 0 }; QSIM[1] = (menuitem){ "3 unknowns", Q_S3, 0, 0 }; QSIM[2] = (menuitem){ "4 unknowns", Q_S4, 0, 0 }; QPOLY[0] = (menuitem){ "Degree 2", Q_P2, 0, 0 }; QPOLY[1] = (menuitem){ "Degree 3", Q_P3, 0, 0 }; QPOLY[2] = (menuitem){ "Degree 4", Q_P4, 0, 0 };
   QTOP[0] = (menuitem){ "Simul Equation", 0, QSIM, 3 }; QTOP[1] = (menuitem){ "Polynomial", 0, QPOLY, 3 }; QTOP[2] = (menuitem){ "Solver", Q_SOLVER, 0, 0 }; ui_menu_open("Equation", QTOP, 3, 0); }
 static void q_enter(void) { qs = QS_NONE; q_menu_open(); }
@@ -29,14 +30,24 @@ static void solve_poly_form(int deg) {
     jv a, b, cc, t1, t2, D, s, num, den; jv_nice(&a, F.val[0]); jv_nice(&b, F.val[1]); jv_nice(&cc, F.val[2]);
     jv_mul(&b, &b, &t1); jv four; jv_rat(&four, 4, 1); jv_mul(&four, &a, &t2); jv_mul(&t2, &cc, &t2); jv_sub(&t1, &t2, &D);
     if (D.x > 1e-14 || (D.x < -1e-14)) {
+      if (D.x < 0 && !croots) { ui_message("No Real Roots", ""); return; }
       if (D.x < 0) { double re = -F.val[1] / (2 * F.val[0]), im = sqrt(-D.x) / (2 * fabs(F.val[0])); jv c1, c2; c1.t = c2.t = V_CPLX; c1.ex = c2.ex = EX_NONE; c1.x = c2.x = re; c1.y = im; c2.y = -im; rv_add_value(&RV, "x1 =", &c1); rv_add_value(&RV, "x2 =", &c2); }
       else { jv two; jv_rat(&two, 2, 1); jv_sqrt(&D, &s); jv nb; jv zero; jv_rat(&zero, 0, 1); jv_sub(&zero, &b, &nb); jv_mul(&two, &a, &den);
         jv_add(&nb, &s, &num); jv x1; jv_div(&num, &den, &x1); jv_sub(&nb, &s, &num); jv x2; jv_div(&num, &den, &x2); rv_add_value(&RV, "x1 =", &x1); rv_add_value(&RV, "x2 =", &x2); }
     } else { jv zero, two, nb, den, x1; jv_rat(&zero, 0, 1); jv_rat(&two, 2, 1); jv_sub(&zero, &b, &nb); jv_mul(&two, &a, &den); jv_div(&nb, &den, &x1); rv_add_value(&RV, "x =", &x1); }
+    { double a2 = F.val[0], b2 = F.val[1], c2 = F.val[2], xv = -b2 / (2 * a2), yv = c2 - b2 * b2 / (4 * a2); const char *mm = a2 > 0 ? "Min" : "Max"; char lb[16];
+      snprintf(lb, sizeof lb, "%s x =", mm); add_nice(lb, xv); snprintf(lb, sizeof lb, "%s y =", mm); add_nice(lb, yv); }
   } else {
-    double re[4], im[4]; solve_poly(deg, c, re, im); char lb[8]; int k = 0;
+    double re[4], im[4]; solve_poly(deg, c, re, im); char lb[16]; int k = 0, nreal = 0;
+    for (int i = 0; i < deg; i++) if (im[i] == 0) nreal++;
+    if (!croots && !nreal) { ui_message("No Real Roots", ""); return; }
     for (int i = 0; i < deg; i++) if (im[i] == 0) { snprintf(lb, sizeof lb, "x%d =", ++k); add_nice(lb, re[i]); }
-    for (int i = 0; i < deg; i++) if (im[i] != 0) { snprintf(lb, sizeof lb, "x%d =", ++k); jv cv; cv.t = V_CPLX; cv.ex = EX_NONE; cv.x = re[i]; cv.y = im[i]; rv_add_value(&RV, lb, &cv); }
+    if (deg == 3) { double a3 = F.val[0], b3 = F.val[1], c3 = F.val[2], disc = b3 * b3 - 3 * a3 * c3;
+      if (disc > 1e-12) { double sq = sqrt(disc);
+        for (int e = 0; e < 2; e++) { double xv = (-b3 + (e ? -sq : sq)) / (3 * a3), yv = ((a3 * xv + b3) * xv + c3) * xv + F.val[3]; int ismin = (6 * a3 * xv + 2 * b3) > 0;
+          snprintf(lb, sizeof lb, "Local %s x =", ismin ? "Min" : "Max"); add_nice(lb, xv); snprintf(lb, sizeof lb, "Local %s y =", ismin ? "Min" : "Max"); add_nice(lb, yv); } }
+      else rv_add_text(&RV, "No Local Max/Min", ""); }
+    if (croots) for (int i = 0; i < deg; i++) if (im[i] != 0) { snprintf(lb, sizeof lb, "x%d =", ++k); jv cv; cv.t = V_CPLX; cv.ex = EX_NONE; cv.x = re[i]; cv.y = im[i]; rv_add_value(&RV, lb, &cv); }
   }
   qs = QS_RES;
 }
@@ -88,8 +99,10 @@ static int q_menu(int id) {
   if (id == Q_SOLVER) { ui_menu_close(); ui_input("Equation", EQ, eqn, eq_cb, CF_EQ); return 1; }
   return 0;
 }
-static void q_tools(void) { QM[0] = (menuitem){ "Select Type", Q_MENU, 0, 0 }; ui_open_tools(QM, 1); }
-static int q_menu2(int id) { if (id == Q_MENU) { ui_menu_close(); q_menu_open(); return 1; } return q_menu(id); }
+static void q_tools(void) { int n = 0; QM[n++] = (menuitem){ "Select Type", Q_MENU, 0, 0 }; if (qkind >= Q_P2 && qkind <= Q_P4 && qs != QS_NONE) QM[n++] = (menuitem){ "Complex Roots", Q_CROOT, 0, 0 }; ui_open_tools(QM, n); }
+static int q_menu2(int id) { if (id == Q_CROOT) { static const char *const O[] = { "On", "Off" }; ui_list_pick("Complex Roots", O, 2, croots ? 0 : 1, Q_CROOT_PICK); return 1; }
+  if (id == Q_CROOT_PICK) { croots = ui_picked() == 0; return 0; }
+  if (id == Q_MENU) { ui_menu_close(); q_menu_open(); return 1; } return q_menu(id); }
 static void q_catalog(void) { if (qs == QS_EQIN) ui_open_catalog(NULL, NULL, 0); }
 const appvt app_eq = { q_enter, q_key, q_draw, q_menu2, q_tools, NULL };
 
