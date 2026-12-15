@@ -1,7 +1,7 @@
 # JellyOS 1.0
 
 A small, open-source (MIT) **calculator operating system in C11** for scientific calculators, featuring a
-HOME app grid, natural textbook display, menus (SETTINGS / CATALOG / TOOLS / FORMAT), 13 apps, exact arithmetic. Includes an **emulator** (X11 + Win32 + headless).
+HOME app grid (23 apps in 4 labelled groups), natural textbook display, menus (SETTINGS / CATALOG / TOOLS / FORMAT), exact arithmetic. Includes an **emulator** (X11 + Win32 + headless).
 
 * Core: plain C11, **no heap, no libc I/O**, libm only. A host needs 3 calls: `jy_key()`, `jy_tick()`, `jy_framebuffer()`.
 * LCD model: 192x64, 3 pixel levels (off / dim / on). 4 text lines at 14 px, 5 px "S" font status bar.
@@ -37,26 +37,49 @@ e=x10^x, a=Ans, v=STO(variables), m=FORMAT, x=x, `~`=(-), d=deg-min-sec. `jelly-
 | Ratio | a:b=X:d and a:b=c:X |
 | Math Box | Dice Roll / Coin Toss (1-3 dice or coins), Attempts 1-250, Same Result Off/#1-#3 (repeatable), result as List or Relative Freq (Sum/Difference for 2 dice) |
 
+## HOME layout
+The status bar on HOME names the group of the selected app.
+
+| Group | Apps |
+|---|---|
+| Core maths | Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio, Math Box |
+| Advanced maths | Graph, Graph 3D, Calculus, Number, Hyp. Test |
+| Science & art | Science, Astronomy, Patterns |
+| Tools | Program, System |
+
+One tool, one place: Linear Algebra (RREF, eigen, LU, QR, tensor) opens from Matrix > TOOLS and works on the same MatA-D; FFT and Spline are in Calculus; Cosmos, Astro and Sky Map are all inside Astronomy; Fractals and Wonders are both in Patterns.
+
 ## Extra apps (from the ideas archive)
-Games, chemistry and biology ideas were left out on purpose. Everything below is a working feature, not a picture.
+Games, chemistry and biology ideas were left out on purpose. Everything below is a working feature, not a picture. Exam mode locks every app from Graph onward (System stays open).
 
 | App | What it does |
 |---|---|
+| Graph / Graph 3D | f(x), g(x) plot with trace, pan, zoom, root, intersect, min/max, dy/dx, integral; z=f(x,y) with hidden lines, trace, tangent plane, contour, slice, gradient; parametric curve and surface, vector field, implicit surface |
+| Calculus | limit, derivative, integral, Taylor series, ODE y'=f(x,y) (RK4), gradient, div/curl, polynomial multiply and factor, 8-sample FFT, cubic spline; uses f(x)/g(x) |
 | Number | GCD/LCM, primality + factorisation + next/previous prime, power mod, modular inverse, Euler phi, divisor count/sum |
-| Science | kinetic/potential energy, free fall, projectile, Ohm, pendulum, wave, series/parallel resistors, resistor colour code, RC, voltage divider, loan, compound interest |
-| Tests | t-test (1 and 2 sample), chi-square fit, confidence interval, t and chi-square distributions, inverse t |
-| Calculus | limit, derivative, integral, Taylor series, ODE y'=f(x,y) (RK4), gradient, div/curl of F=(f,g), polynomial multiply and factor; uses the f(x)/g(x) definitions |
-| Graph | f(x) and g(x) plot with trace, pan, zoom, root, intersect, minimum, maximum, dy/dx, integral between two points |
-| Graph 3D | z=f(x,y) with hidden lines, trace, tangent plane, contour view, slice, max/min, volume, gradient; parametric curve and surface, vector field, implicit surface f(x,y,z)=0 |
-| Lin Algebra | matrices up to 6x6: determinant, inverse, rank, RREF, eigenvalues and eigenvectors, LU, QR, A+B, A-B, AxB; 3-index tensor (contract, permute, outer product) |
-| Fractals / Wonders / Cosmos | 58 full-screen scenes (Life, Mandelbrot, Lorenz, Pascal, golden spiral, planets, galaxies, nebulae, ...). UP/DOWN browse, TOOLS jumps to a scene, EXE redraws |
-| Astro | moon phase for a date, light travel time, Kepler orbit, escape velocity |
-| Sky Map | bright stars above the horizon for latitude, longitude, date and UT hour (alt-az panorama, LEFT/RIGHT turn) |
-| System | stopwatch with laps, battery, power (auto sleep, backlight), save, USB (back up / restore / numpad), exam mode (locks the extra apps; code 1234 unlocks), memory info, credits |
-| Program | 3 programs of up to 20 statements: A=expr, FOR/NEXT, IF..GOTO, GOTO, PRINT, INPUT, END over variables A-F, x, y, z |
-| Data | 8-sample DFT, natural cubic spline through four points |
+| Hyp. Test | t-test (1 and 2 sample), chi-square fit, confidence interval, t and chi-square distributions, inverse t |
+| Science | kinetic/potential energy, free fall, projectile, Ohm, pendulum, wave, resistors, resistor colour code, RC, voltage divider, loan, compound interest |
+| Astronomy | 7 categories, 63 pictures and tools (below) |
+| Patterns | 31 full-screen pictures: 14 fractals (Life, Mandelbrot, Lorenz ...) and 17 maths wonders (Pascal, golden spiral, tesseract, 3D tree ...) |
+| Program | 3 programs of up to 20 statements: A=expr, FOR/NEXT, IF..GOTO, GOTO, PRINT, INPUT, END |
+| System | stopwatch with laps, battery, power, save, USB, exam mode (code 1234 unlocks), memory info, credits |
 
-The scenes in `src/scenes.c` are generated from the ideas archive by `tools/genscenes.py`. Calculator-style apps share one form+results engine in `src/xapp.c`.
+### Astronomy
+Controls are the same everywhere: UP/DOWN move or browse, number keys 1-9 jump, OK opens (on a picture: facts), LEFT/RIGHT turn a spacecraft, step the Moon one day or change the mass, BACK goes up one level, TOOLS jumps to a category.
+
+| Category | Contents |
+|---|---|
+| Sky & Moon | Sky Map (bright stars and 12 constellations above the horizon for a place, date and UT hour), Moon Phase for any date (picture, name, lit %, age), Find Polaris, Find Andromeda, Solar Eclipse |
+| Solar System | Overview Map, Planet Sizes, Sun, the 8 planets, Pluto, Earth & Moon, Asteroid Belt, Io, Europa, Ganymede, Titan, Comet (picture + facts) |
+| Constellations | Orion, Ursa Major, Ursa Minor, Cassiopeia, Cygnus, Lyra, Leo, Gemini, Taurus, Canis Major, Scorpius, Southern Cross, drawn from catalogue positions |
+| Stars & Nebulae | Star Diagram, Pleiades, Globular Cluster, Orion Nebula, Horsehead, Pillars, Ring, Crab, Supernova, Pulsar, Black Hole |
+| Galaxies | Milky Way, Milky Way Side, Andromeda, Future Collision, Whirlpool, Sombrero, Quasar |
+| Spaceflight | Rocket, Moon Lander, Space Station, Hubble, James Webb, Voyager 1 as rotating shaded 3D models |
+| Calculators | Your Weight (weight in newtons on 8 worlds), Light Travel (km), Light Years, Kepler Orbit, Escape Speed |
+
+Pictures are drawn when opened (no cache). Star positions and facts are from general knowledge; the Moon phase uses the mean cycle and can be about a day off.
+
+The scenes in `src/scenes.c` come from the ideas archive via `tools/genscenes.py` (space scenes are not generated any more; Astronomy draws them). Calculator-style apps share one form+results engine in `src/xapp.c`.
 Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message under the result.
 
 ## Known gaps / honest caveats
@@ -64,8 +87,8 @@ Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message 
   precision (values are doubles, about 15-16 digits), Distribution "Time Out" (its loops always terminate here). "Time Out" is raised by
   integration that fails to converge; "Not Defined" by undefined f(x)/g(x) and undimensioned matrices/vectors.
 * From the ideas archive, not done: symbolic derivative (only the numeric one), "lower memory use", the "unlock" egg (it belongs to the skipped games).
-* Programs, exam mode and the extra apps keep their data in RAM only; they are not part of the persistent memory image.
-* Graph, Graph 3D and Astro evaluate in radians; Calculus follows the calculator's angle unit.
+* Programs, exam mode and the extra apps (except MatA-D) keep their data in RAM only; they are not part of the persistent memory image.
+* Graph and Graph 3D evaluate in radians; Calculus follows the calculator's angle unit.
 * Hardware hooks (`jy_host_battery`, `jy_host_flush`, `jy_host_usb`, `jy_host_backlight` in `include/jelly.h`) may be left NULL; the System app then reports "unknown" / "not connected".
 * Equation: Complex Roots On/Off (TOOLS), quadratic Min/Max coordinates and cubic local extrema are implemented from the manual text.
 * Spreadsheet follows the manual's 1,700-byte memory model (constants 14 bytes, formulas length+15) and has Available Memory.
@@ -81,5 +104,5 @@ Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message 
 ## Layout
     include/jelly.h   host API            src/expr.c     compiler+evaluator   src/num.c      exact math + formatting
     src/layout.c      natural display     src/editor.c   token editor         src/ui.c       shell, menus, settings
-    src/app_*.c       the 13 apps         src/qr.c       QR encoder           emu/           X11 + headless emulator
+    src/app_*.c       the apps          src/astro_art.c Astronomy pictures         src/qr.c       QR encoder           emu/           X11 + headless emulator
     tests/            unit tests, fuzzer, bench, key-script gallery (golden hashes)

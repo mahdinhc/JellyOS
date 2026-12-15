@@ -154,8 +154,12 @@ const char *jy_stat_name(int idx);
 
 /* ===================== UI ===================== */
 enum { SC_HOME, SC_APP };
-enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX,
-       APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX, APP_NUM, APP_SCI, APP_TST, APP_CAL, APP_GRAPH, APP_G3D, APP_LIN, APP_FRACT, APP_WOND, APP_COSM, APP_AST, APP_SKY, APP_SYS, APP_PROG, APP_DAT, APP_COUNT };
+/* HOME order, grouped by subject. Apps from APP_HOME on have no HOME tile (opened from inside another app). */
+enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX, APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX,
+       APP_GRAPH, APP_G3D, APP_CAL, APP_NUM, APP_TST,
+       APP_SCI, APP_AST, APP_PATT,
+       APP_PROG, APP_SYS,
+       APP_HOME, APP_LIN = APP_HOME, APP_COUNT };
 extern const char *const APP_NAME[];
 
 typedef struct menuitem { const char *label; int id; const struct menuitem *sub; int nsub; } menuitem;
@@ -219,7 +223,7 @@ typedef struct {
 extern const appvt *APPS[APP_COUNT];
 extern int  g_menu_cb;
 extern const appvt app_calc, app_stat, app_dist, app_sheet, app_table, app_eq, app_ineq, app_cplx,
-                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_fract, app_wond, app_cosm, app_ast, app_sky, app_sys, app_prog, app_dat;
+                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_sys, app_prog;
 extern const char *g_egg;                  /* Easter-egg hint shown under a result */
 extern int g_fullscreen, g_exam;                    /* scene apps hide the status bar */
 double xfev(const tok *t, int n, double x, double y, double z);   /* evaluate tokens with x,y,z set, in radians */
@@ -271,7 +275,6 @@ double norm_cdf(double z);
 double norm_inv(double p);
 double binom_pmf(int n, double p, int k);
 double stat_gamma_ln(double x);
-#endif
 
 /* ===================== shared app widgets ===================== */
 typedef struct {
@@ -298,6 +301,7 @@ typedef struct { const char *label[10]; double val[10]; int has[10]; int n, sel,
 void form_init(form *f, int n, const char *const *labels);
 int  form_key(form *f, int key);   /* 1 = last field committed with EXE, 0 otherwise */
 void form_draw(form *f);
+void form_draw_dec(form *f);
 /* single-result screen with ▲▼ paging */
 typedef struct { char label[16]; tok t[56]; int n; } tline;
 typedef struct { tline l[12]; int n, sel; } resview;
@@ -307,3 +311,4 @@ void rv_add_text(resview *r, const char *label, const char *text);
 void rv_add_toks(resview *r, const char *label, const tok *t, int n);
 void rv_draw(resview *r);
 bool rv_key(resview *r, int key);
+#endif

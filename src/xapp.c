@@ -1,4 +1,4 @@
-/* JellyOS extra apps built on one form+results engine: Number, Science, Tests, Calculus.
+/* JellyOS extra apps built on one form+results engine: Number, Science, Hyp. Test, Calculus.
    Each app is a list of tools; a tool has labelled numeric inputs and a run() that fills a result list. */
 #include "core.h"
 #include <stdio.h>
@@ -13,15 +13,6 @@ typedef struct { const xgroup *g; int tool, st; form F; resview RV; menuitem MI[
 
 static void R(resview *rv, const char *l, double x) { jv v; memset(&v, 0, sizeof v); v.t = V_REAL; v.ex = EX_NONE; v.x = x; rv_add_value(rv, l, &v); }   /* plain decimal */
 static void Rn(resview *rv, const char *l, double x) { jv v; jv_nice(&v, x); rv_add_value(rv, l, &v); }                                   /* fraction / surd when exact */
-static void fmt_plain(double x, char *o, int cap) { snprintf(o, cap, "%.10g", x); }
-static void xform_draw(form *f) {
-  if (f->sel < f->top) f->top = f->sel; if (f->sel >= f->top + 4) f->top = f->sel - 3;
-  for (int r = 0; r < 4; r++) { int i = f->top + r; if (i >= f->n) break; int y = 8 + r * 14;
-    int x = gfx_text(&jy_fontL, 2, y, f->label[i], 2); x = gfx_text(&jy_fontL, x + 2, y, "=", 2);
-    if (i == f->sel && f->in.ed.n) ed_draw(&f->in.ed, x + 4, y + 11, 0, 188 - x - 4, 1);
-    else { char b[32]; fmt_plain(f->val[i], b, sizeof b); gfx_text_r(&jy_fontL, 186, y, b, 2); }
-    if (i == f->sel && !f->in.ed.n) gfx_invert(0, y, 188, 14); }
-}
 static void RT(resview *rv, const char *l, const char *t) { rv_add_text(rv, l, t); }
 #define X_E(c) do { int e_ = (c); if (e_) return e_; } while (0)
 
@@ -52,7 +43,7 @@ static void xg_key(xst *s, int k) {
 static void xg_draw(xst *s) {
   if (s->st == 0) { gfx_text(&jy_fontL, 4, 22, "[TOOLS]: choose", 2); return; }
   g_xtitle = s->g->tl[s->tool].name;
-  if (s->st == 1) xform_draw(&s->F); else rv_draw(&s->RV);
+  if (s->st == 1) form_draw_dec(&s->F); else rv_draw(&s->RV);
 }
 static int xg_menu(xst *s, int id) {
   if (id == 0x5a100) { def_which = 0; ui_input("Define f(x) =", M.fx, M.fxn, def_cb, 0); return 1; }
@@ -227,33 +218,6 @@ static int c_pfac(const double *in, resview *rv) { double a = in[0], b = in[1], 
   if (deg >= 1) { len += snprintf(out + len, sizeof out - len, "(%g%s)", q[0], deg == 2 ? "x^2+..." : deg == 1 ? "x+..." : "x^3+..."); }
   else if (q[0] != 1 && deg == 0) len += snprintf(out + len, sizeof out - len, "*%g", q[0]);
   RT(rv, "Factored", out); (void)found; return 0; }
-static const xtool CAL_T[] = {
-  { "Limit x->a", 1, { "a" }, { 0 }, c_limit }, { "Derivative", 1, { "a" }, { 1 }, c_deriv }, { "Integral", 2, { "a", "b" }, { 0, 1 }, c_integ },
-  { "Taylor series", 2, { "a", "radius" }, { 0, 0.5 }, c_taylor }, { "ODE y'=f(x,y)", 4, { "x0", "y0", "x end", "steps" }, { 0, 1, 1, 10 }, c_ode },
-  { "Gradient f(x,y,z)", 3, { "x", "y", "z" }, { 1, 2, 0 }, c_grad }, { "Div/Curl F=(f,g)", 2, { "x", "y" }, { 1, 1 }, c_divcurl },
-  { "Poly multiply", 6, { "a2", "a1", "a0", "b2", "b1", "b0" }, { 0, 1, 1, 0, 1, -2 }, c_pmul }, { "Poly factor", 4, { "a3", "a2", "a1", "a0" }, { 0, 1, -1, -2 }, c_pfac } };
-static const xgroup CAL_G = { "Calculus", CAL_T, 9, 1 };
-XAPP(cal, CAL_G)
-
-/* ---- astronomy ---- */
-static double julian(double y, double m, double d) { if (m <= 2) { y--; m += 12; } double A = floor(y / 100), B = 2 - A + floor(A / 4); return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + d + B - 1524.5; }
-double jy_julian_(double y, double m, double d) { return julian(y, m, d); }
-static int as_moon(const double *in, resview *rv) {
-  if (in[1] < 1 || in[1] > 12 || in[2] < 1 || in[2] > 31) return E_ARG; double jd = julian(in[0], in[1], in[2]), P = 29.530588853, age = fmod(jd - 2451550.26, P); if (age < 0) age += P;
-  double ill = (1 - cos(2 * M_PI * age / P)) / 2; static const char *N[8] = { "New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous", "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent" };
-  R(rv, "Age (days) =", round(age * 10) / 10); R(rv, "Lit (%) =", round(ill * 1000) / 10); RT(rv, "Phase", N[(int)floor(age / P * 8 + 0.5) % 8]); R(rv, "Days to new =", round((P - age) * 10) / 10); R(rv, "Julian day =", jd); return 0; }
-static int as_light(const double *in, resview *rv) { if (in[0] < 0) return E_ARG; double s = in[0] / 299792.458; R(rv, "Seconds =", s); if (s >= 60) { char b[40]; snprintf(b, sizeof b, "%d min %.0f s", (int)(s / 60), fmod(s, 60)); RT(rv, "= ", b); } R(rv, "Light-years =", in[0] / 9.4607304725808e12); return 0; }
-static int as_lightly(const double *in, resview *rv) { if (in[0] < 0) return E_ARG; R(rv, "Years =", in[0]); R(rv, "Distance (km) =", in[0] * 9.4607304725808e12); R(rv, "Distance (AU) =", in[0] * 63241.077); return 0; }
-static int as_kepler(const double *in, resview *rv) { double a = in[0], e = in[1], t = in[2]; if (a <= 0 || e < 0 || e >= 1) return E_ARG; double T = pow(a, 1.5), Mm = fmod(2 * M_PI * t / T, 2 * M_PI), E = Mm; for (int i = 0; i < 60; i++) E -= (E - e * sin(E) - Mm) / (1 - e * cos(E));
-  double r = a * (1 - e * cos(E)), nu = 2 * atan2(sqrt(1 + e) * sin(E / 2), sqrt(1 - e) * cos(E / 2)); if (nu < 0) nu += 2 * M_PI;
-  R(rv, "Period (yr) =", T); R(rv, "Perihelion (AU)=", a * (1 - e)); R(rv, "Aphelion (AU) =", a * (1 + e)); R(rv, "r now (AU) =", r); R(rv, "True anomaly =", nu * 180 / M_PI); R(rv, "Speed (km/s) =", 29.78 * sqrt(2 / r - 1 / a)); return 0; }
-static int as_escape(const double *in, resview *rv) { if (in[0] <= 0 || in[1] <= 0) return E_ARG; double G = 6.6743e-11; R(rv, "v escape (m/s) =", sqrt(2 * G * in[0] / in[1])); R(rv, "g (m/s2) =", G * in[0] / (in[1] * in[1])); R(rv, "v orbit (m/s) =", sqrt(G * in[0] / in[1])); return 0; }
-static const xtool AST_T[] = {
-  { "Moon Phase", 3, { "Year", "Month", "Day" }, { 2026, 12, 14 }, as_moon }, { "Light Travel km", 1, { "km" }, { 149597870.7 }, as_light }, { "Light Travel ly", 1, { "ly" }, { 2500000 }, as_lightly },
-  { "Kepler Orbit", 3, { "a (AU)", "e", "t (yr)" }, { 1, 0.0167, 0.25 }, as_kepler }, { "Escape Velocity", 2, { "M (kg)", "R (m)" }, { 5.972e24, 6.371e6 }, as_escape } };
-static const xgroup AST_G = { "Astro", AST_T, 5, 0 };
-XAPP(ast, AST_G)
-
 /* ---- data tools: DFT of 8 samples, natural cubic spline through 4 points ---- */
 static int d_fft(const double *in, resview *rv) { double mag[5], best = 0; int bk = 1; char lb[12];
   for (int k = 0; k < 5; k++) { double re = 0, im = 0; for (int n = 0; n < 8; n++) { re += in[n] * cos(2 * M_PI * k * n / 8); im -= in[n] * sin(2 * M_PI * k * n / 8); } mag[k] = sqrt(re * re + im * im) * (k == 0 || k == 4 ? 1.0 : 2.0) / 8; if (k && mag[k] > best) { best = mag[k]; bk = k; } }
@@ -263,7 +227,13 @@ static int d_spline(const double *in, resview *rv) { double y[4] = { in[0], in[1
   /* exact solution of [[4,1],[1,4]] [m1 m2] = [r1 r2] */ m[1] = (4 * r1 - r2) / 15; m[2] = (4 * r2 - r1) / 15; (void)det;
   int i = (int)floor(x); if (i > 2) i = 2; double t = x - i, a = 1 - t; double v = a * y[i] + t * y[i + 1] + ((a * a * a - a) * m[i] + (t * t * t - t) * m[i + 1]) / 6;
   double d = y[i + 1] - y[i] + (-(3 * a * a - 1) * m[i] + (3 * t * t - 1) * m[i + 1]) / 6; R(rv, "S(x) =", v); R(rv, "S'(x) =", d); return 0; }
-static const xtool DAT_T[] = { { "FFT (8 samples)", 8, { "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7" }, { 0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071 }, d_fft },
+static const xtool CAL_T[] = {
+  { "Limit x->a", 1, { "a" }, { 0 }, c_limit }, { "Derivative", 1, { "a" }, { 1 }, c_deriv }, { "Integral", 2, { "a", "b" }, { 0, 1 }, c_integ },
+  { "Taylor series", 2, { "a", "radius" }, { 0, 0.5 }, c_taylor }, { "ODE y'=f(x,y)", 4, { "x0", "y0", "x end", "steps" }, { 0, 1, 1, 10 }, c_ode },
+  { "Gradient f(x,y,z)", 3, { "x", "y", "z" }, { 1, 2, 0 }, c_grad }, { "Div/Curl F=(f,g)", 2, { "x", "y" }, { 1, 1 }, c_divcurl },
+  { "Poly multiply", 6, { "a2", "a1", "a0", "b2", "b1", "b0" }, { 0, 1, 1, 0, 1, -2 }, c_pmul }, { "Poly factor", 4, { "a3", "a2", "a1", "a0" }, { 0, 1, -1, -2 }, c_pfac },
+  { "FFT (8 samples)", 8, { "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7" }, { 0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071 }, d_fft },
   { "Spline (x=0..3)", 5, { "y0", "y1", "y2", "y3", "x*" }, { 0, 1, 4, 9, 1.5 }, d_spline } };
-static const xgroup DAT_G = { "Data", DAT_T, 2, 0 };
-XAPP(dat, DAT_G)
+static const xgroup CAL_G = { "Calculus", CAL_T, 11, 1 };
+XAPP(cal, CAL_G)
+

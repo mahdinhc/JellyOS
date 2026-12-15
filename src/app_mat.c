@@ -4,7 +4,7 @@
 
 typedef struct { int isvec, st, sel, cur; grid G; form F; double D[16]; calcscr CS; } mv;
 enum { MV_LIST, MV_DIM, MV_EDIT, MV_CALC };
-enum { MVM_CALC = 0x56000, MVM_LIST, MVM_DEL };
+enum { MVM_CALC = 0x56000, MVM_LIST, MVM_DEL, MVM_ADV };
 static mv MT, VC;
 static const char *const HC[] = { "1", "2", "3", "4" }, *const HV[] = { "Vct" }, *const LD[] = { "Row", "Col" }, *const LV[] = { "Dim" };
 static void mv_enter(mv *m, int isvec) { m->isvec = isvec; m->st = MV_LIST; m->sel = 0; cs_init(&m->CS, 0); g_cs = &m->CS; }
@@ -49,14 +49,16 @@ static void mv_draw(mv *m) {
 static const menuitem MAT_CAT[] = { MI("MatA", TK_MATV0), MI("MatB", TK_MATV0 + 1), MI("MatC", TK_MATV0 + 2), MI("MatD", TK_MATV0 + 3), MI("MatAns", TK_MATV0 + 4), MI("Det(", TK_FUNC0 + FN_DET), MI("Trn(", TK_FUNC0 + FN_TRN), MI("Ident(", TK_FUNC0 + FN_IDENT) };
 static const menuitem VEC_CAT[] = { MI("VctA", TK_VECV0), MI("VctB", TK_VECV0 + 1), MI("VctC", TK_VECV0 + 2), MI("VctD", TK_VECV0 + 3), MI("VctAns", TK_VECV0 + 4), MI("Dot(", TK_FUNC0 + FN_DOTP), MI("Angle(", TK_FUNC0 + FN_ANGLE), MI("UnitV(", TK_FUNC0 + FN_UNITV), MI("Abs(", TK_FUNC0 + FN_ABS), MI("\xc2\xb7 (dot)", TK_DOT) };
 static const menuitem MAT_ALL[] = { { "Matrix", 0, MAT_CAT, 8 } }, VEC_ALL[] = { { "Vector", 0, VEC_CAT, 10 } };
-static menuitem TM[3];
+static menuitem TM[4];
 static mv *cur(void) { return g_app == APP_MAT ? &MT : &VC; }
 static void mat_enter(void) { mv_enter(&MT, 0); } static void vec_enter(void) { mv_enter(&VC, 1); }
 static void mat_key(int k) { mv_key(&MT, k); } static void vec_key(int k) { mv_key(&VC, k); }
 static void mat_draw(void) { mv_draw(&MT); } static void vec_draw(void) { mv_draw(&VC); }
-static void mv_tools(void) { mv *m = cur(); int n = 0; if (m->st == MV_LIST) { TM[n++] = (menuitem){ "Calculate", MVM_CALC, 0, 0 }; TM[n++] = (menuitem){ "Delete All", MVM_DEL, 0, 0 }; } else if (m->st == MV_CALC) TM[n++] = (menuitem){ m->isvec ? "Vector List" : "Matrix List", MVM_LIST, 0, 0 }; if (n) ui_open_tools(TM, n); }
+static void mv_tools(void) { mv *m = cur(); int n = 0; if (m->st == MV_LIST) { TM[n++] = (menuitem){ "Calculate", MVM_CALC, 0, 0 }; TM[n++] = (menuitem){ "Delete All", MVM_DEL, 0, 0 }; } else if (m->st == MV_CALC) TM[n++] = (menuitem){ m->isvec ? "Vector List" : "Matrix List", MVM_LIST, 0, 0 }; if (!m->isvec && (m->st == MV_LIST || m->st == MV_CALC)) TM[n++] = (menuitem){ "RREF, Eigen, LU..", MVM_ADV, 0, 0 };
+  if (n) ui_open_tools(TM, n); }
 static int mv_menu(int id) { mv *m = cur();
   if (id == MVM_CALC) { cs_init(&m->CS, 0); g_cs = &m->CS; m->st = MV_CALC; } else if (id == MVM_LIST) m->st = MV_LIST;
+  else if (id == MVM_ADV) ui_launch(APP_LIN);
   else if (id == MVM_DEL) { if (m->isvec) memset(M.vecdef, 0, sizeof M.vecdef); else memset(M.matdef, 0, sizeof M.matdef); } return 0; }
 static void mat_cat(void) { mv *m = &MT; if (m->st == MV_CALC) { g_cs = &m->CS; ui_open_catalog(&m->CS, MAT_ALL, 1); } }
 static void vec_cat(void) { mv *m = &VC; if (m->st == MV_CALC) { g_cs = &m->CS; ui_open_catalog(&m->CS, VEC_ALL, 1); } }

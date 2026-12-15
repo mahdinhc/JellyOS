@@ -88,14 +88,6 @@ static void ring(int cx,int cy,double a,double b,int front){for(int i=0;i<900;i+
 static void branch(double x,double y,double z,double az,double el,double len,int n){double x2=x+len*cos(el)*cos(az),y2=y+len*cos(el)*sin(az),z2=z+len*sin(el);
  gfx_line(lround(96+(x*.87-y*.5)),lround(62-z-(x*.5+y*.87)*.3),lround(96+(x2*.87-y2*.5)),lround(62-z2-(x2*.5+y2*.87)*.3),2);
  if(n)for(int i=0;i<3;i++)branch(x2,y2,z2,az+i*2.094+.6,i?el-.75:el-.2,len*.74,n-1);}
-
-static void spiral(int cx,int cy,double R,double flat,double rot,int n){for(int i=0;i<n;i++){double r=rn(1000)/1000.0,t=(i&1)*3.14159+r*8+(rn(100)-50)/90.0,x=r*R*cos(t),y=r*R*flat*sin(t);dot(cx+x*cos(rot)-y*sin(rot),cy+x*sin(rot)+y*cos(rot),0);}}
-
-static void cloud(int cx,int cy,double rx,double ry,int n){for(int i=0;i<n;i++){double r=sqrt(rn(1000)/1000.0)*(rn(1000)/1000.0+.3),t=rn(628)/100.0;dot(cx+rx*r*cos(t)+rn(5)-2,cy+ry*r*sin(t),0);}}
-
-static void star(int x,int y,int s){gfx_hline(x-s,x+s,y,0);gfx_vline(x,y-s,y+s,0);gfx_fill(x-1,y-1,3,3,0);}
-
-static void card(const char*n,const char*t,const char*a,const char*b,const char*c){sky(n,30);W(92,4,t);W(92,21,a);W(92,35,b);W(92,49,c);}
 static void SC_0(int var) { char t[40]; (void)t; (void)var; 
  {begin("01_life");static char a[64][192],b[64][192];for(int y=0;y<64;y++)for(int x=0;x<192;x++)a[y][x]=rnd(3)==0;
   for(int g=0;g<60;g++){for(int y=0;y<64;y++)for(int x=0;x<192;x++){int c=0;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)if(i||j)c+=a[(y+i+64)%64][(x+j+192)%192];b[y][x]=c==3||(a[y][x]&&c==2);}memcpy(a,b,sizeof a);}
@@ -165,64 +157,9 @@ static void SC_28(int var) { char t[40]; (void)t; (void)var;
  {begin("15_mobius");for(int i=0;i<64;i++){double u=i*6.28319/64,px=0,py=0;for(int j=var;j<var+1;j++){double v=j?.4:-.4,r=1+v*cos(u/2),x=r*cos(u),y=r*sin(u),z=v*sin(u/2),X=96+x*55,Y=32+y*18-z*30;if(j&&i%3==0)L(px,py,X,Y);gfx_px(lround(X),lround(Y),2);px=X;py=Y;}}
    for(int j=-1;j<2;j+=2){double px=0,py=0;for(int i=0;i<=200;i++){double u=i*6.28319/200,v=.4*j,r=1+v*cos(u/2),X=96+r*cos(u)*55,Y=32+r*sin(u)*18-v*sin(u/2)*30;if(i)L(px,py,X,Y);px=X;py=Y;}}} }
 static void SC_29(int var) { char t[40]; (void)t; (void)var; 
- sky("01_earth_moon",60);ball(70,32,26,2,-.7,.6);ball(150,20,7,2,-.7,.6);W(130,52,"EARTH + MOON"); }
-static void SC_30(int var) { char t[40]; (void)t; (void)var; 
- sky("02_saturn",50);ring(96,32,50,13,0);ring(96,32,43,11,0);ball(96,32,20,1,-.6,.7);ring(96,32,50,13,1);ring(96,32,43,11,1);ring(96,32,46,12,1);W(3,2,"SATURN"); }
-static void SC_31(int var) { char t[40]; (void)t; (void)var; 
- sky("03_jupiter",50);ball(96,32,30,1,-.5,.8);W(3,2,"JUPITER"); }
-static void SC_32(int var) { char t[40]; (void)t; (void)var; 
- sky("04_mars",50);ball(46,32,27,2,-.65,.65);W(84,6,"MARS");W(84,20,"R 3390 km");W(84,31,"g 3.72 m/s²");W(84,42,"day 24h 37m");W(84,53,"year 687 d"); }
-static void SC_33(int var) { char t[40]; (void)t; (void)var; 
- sky("05_sun",40);ball(96,32,24,3,0,1);for(int i=0;i<24;i++){double a=i*.2618;int l=30+(i%3)*4;gfx_line(96+26*cos(a),32+26*sin(a),96+l*cos(a),32+l*sin(a),0);}W(3,2,"SUN"); }
-static void SC_34(int var) { char t[40]; (void)t; (void)var; 
- sky("06_solar_system",30);ball(96,32,6,3,0,1);{const char*nm[]={"Me","V","E","Ma"};for(int i=0;i<4;i++){double a=20+i*22,b=a*.34,t=1+i*1.7;for(int k=0;k<200;k++){double u=k*.0314;if(k%3==0)dot(96+a*cos(u),32+b*sin(u),0);}ball(96+a*cos(t),32+b*sin(t),3,0,-.3,.9);W(100+a*cos(t),28+b*sin(t),nm[i]);}} }
-static void SC_35(int var) { char t[40]; (void)t; (void)var; 
- sky("07_galaxy",25);for(int i=0;i<1600;i++){double r=rn(1000)/1000.0,arm=(i&1)*3.14159,t=arm+r*7+(rn(100)-50)/130.0*(1-r*.5);dot(96+r*88*cos(t),32+r*30*sin(t),0);}for(int i=0;i<200;i++)dot(96+rn(17)-8,32+rn(7)-3,0); }
-static void SC_36(int var) { char t[40]; (void)t; (void)var; 
- sky("08_black_hole",70);for(int i=0;i<1500;i++){double t=rn(628)/100.0,r=22+rn(rn(34)+1);double x=96+r*1.7*cos(t),y=32+r*.3*sin(t);if(sin(t)>0||fabs(x-96)>16)dot(x,y,0);}
- for(int i=0;i<500;i++){double t=3.14159+rn(314)/100.0,r=18+rn(6);dot(96+r*cos(t),32+r*sin(t),0);}ball(96,32,14,0,0,0);gfx_hline(58,134,37,0);W(3,2,"BLACK HOLE"); }
-static void SC_37(int var) { char t[40]; (void)t; (void)var; 
- sky("09_orion",45);{int p[7][2]={{70,12},{112,15},{86,31},{94,33},{102,35},{76,55},{120,52}};int e[][2]={{0,2},{1,4},{2,3},{3,4},{2,5},{4,6},{0,1}};for(int i=0;i<7;i++)gfx_line(p[e[i][0]][0],p[e[i][0]][1],p[e[i][1]][0],p[e[i][1]][1],0);for(int i=0;i<7;i++)gfx_fill(p[i][0]-1,p[i][1]-1,3,3,0);}W(3,2,"ORION");W(14,14,"Betelgeuse");W(128,52,"Rigel"); }
-static void SC_38(int var) { char t[40]; (void)t; (void)var; 
- sky("10_moon_phases",30);{double a[5]={1.9,1.2,0,-1.2,-1.9};for(int i=0;i<5;i++)ball(22+i*37,32,15,2,sin(-a[i]),cos(a[i]));}W(3,54,"MOON PHASES"); }
-static void SC_39(int var) { char t[40]; (void)t; (void)var; 
- sky("11_kepler_orbit",30);{double a=70,e=.6,b=a*sqrt(1-e*e);for(int k=0;k<500;k++){double u=k*.01257;dot(96+a*cos(u),32+b*.5*sin(u),0);}ball(96+a*e,32,6,3,0,1);ball(96+a*cos(2.3),32+b*.5*sin(2.3),4,0,.5,.8);}W(3,2,"ORBIT e=0.6"); }
-static void SC_40(int var) { char t[40]; (void)t; (void)var; 
  cur="12_tree_3d";gfx_clear();branch(0,0,0,0,1.5708,19,4);S(3,2,"3D TREE"); }
-static void SC_41(int var) { char t[40]; (void)t; (void)var; 
+static void SC_30(int var) { char t[40]; (void)t; (void)var; 
  cur="13_flower_3d";gfx_clear();for(int i=0;i<900;i++){double t=i*.0628,r=cos(4*t)*(.35+.65*i/900.0),x=r*cos(t),y=r*sin(t),z=r*r*.6;gfx_px(lround(96+x*58),lround(38+y*24-z*22),2);}S(3,2,"3D FLOWER"); }
-static void SC_42(int var) { char t[40]; (void)t; (void)var; 
- card("01_andromeda","ANDROMEDA M31","2.5 million ly","1 trillion stars","spiral galaxy");spiral(44,32,42,.34,-.45,1500);cloud(44,32,11,6,350);ball(44,32,3,3,0,1);ball(62,48,2,0,0,1);ball(30,14,1,0,0,1); }
-static void SC_43(int var) { char t[40]; (void)t; (void)var; 
- sky("02_find_andromeda",35);{int p[5][2]={{120,14},{137,33},{152,24},{168,44},{184,28}};for(int i=0;i<4;i++)gfx_line(p[i][0],p[i][1],p[i+1][0],p[i+1][1],0);for(int i=0;i<5;i++)star(p[i][0],p[i][1],2);}cloud(52,42,12,4,120);for(int x=62;x<130;x+=6)gfx_hline(x,x+2,42-(x-62)/6,0);W(3,2,"FIND M31");W(34,50,"M31");W(128,52,"Cassiopeia"); }
-static void SC_44(int var) { char t[40]; (void)t; (void)var; 
- sky("03_collision",40);spiral(58,30,40,.45,.5,800);spiral(136,36,32,.5,-.6,600);gfx_line(84,32,102,33,0);gfx_line(112,34,104,33,0);W(3,54,"MILKY WAY + M31, FUTURE"); }
-static void SC_45(int var) { char t[40]; (void)t; (void)var; 
- sky("04_milky_way_side",30);cloud(96,32,92,6,1500);cloud(96,32,20,14,700);gfx_fill(140,32,3,3,0);gfx_line(141,30,150,14,0);W(146,5,"YOU");W(3,2,"MILKY WAY"); }
-static void SC_46(int var) { char t[40]; (void)t; (void)var; 
- card("05_orion_nebula","ORION NEBULA","M42","about 1,340 ly","stars forming");cloud(44,34,34,24,700);cloud(36,28,20,12,500);cloud(56,42,16,10,200);star(42,32,3);star(48,35,2); }
-static void SC_47(int var) { char t[40]; (void)t; (void)var; 
- card("06_crab_nebula","CRAB NEBULA","M1","about 6,500 ly","seen in 1054");cloud(44,32,34,22,450);for(int i=0;i<14;i++){double t=i*.45,x=44,y=32;for(int k=0;k<6;k++){double nx=x+5.5*cos(t)+rn(5)-2,ny=y+3.8*sin(t)+rn(5)-2;gfx_line(x,y,nx,ny,0);x=nx;y=ny;}} }
-static void SC_48(int var) { char t[40]; (void)t; (void)var; 
- card("07_pleiades","PLEIADES","M45","about 440 ly","star cluster");{int p[7][3]={{30,30,3},{46,36,4},{58,24,2},{22,42,2},{38,18,2},{60,40,3},{14,28,2}};for(int i=0;i<7;i++){cloud(p[i][0],p[i][1],8,6,35);star(p[i][0],p[i][1],p[i][2]);}} }
-static void SC_49(int var) { char t[40]; (void)t; (void)var; 
- sky("08_big_dipper",40);{int p[8][2]={{14,44},{36,38},{54,39},{74,42},{80,56},{108,55},{112,36},{170,9}};for(int i=0;i<6;i++)gfx_line(p[i][0],p[i][1],p[i+1][0],p[i+1][1],0);gfx_line(74,42,112,36,0);for(int i=0;i<8;i++)star(p[i][0],p[i][1],2);for(int i=1;i<9;i+=1)dot(112+i*6.4,36-i*3,0);}W(3,2,"BIG DIPPER");W(130,14,"Polaris"); }
-static void SC_50(int var) { char t[40]; (void)t; (void)var; 
- card("09_pulsar","PULSAR","neutron star","spins fast","beams sweep");ball(44,32,9,0,-.5,.8);for(int i=-3;i<=3;i++){gfx_line(48,25,70+i*3,2-i,0);gfx_line(40,39,18+i*3,62-i,0);}ring(44,32,26,8,1); }
-static void SC_51(int var) { char t[40]; (void)t; (void)var; 
- sky("10_comet",45);ball(150,42,6,3,0,1);for(int i=0;i<900;i++){double r=rn(1000)/1000.0;r*=r;dot(148-r*130,41-r*30+(rn(100)-50)*r*.2,0);}for(int x=0;x<130;x+=2)dot(146-x,42-x*.12,0);W(3,54,"COMET: two tails"); }
-static void SC_52(int var) { char t[40]; (void)t; (void)var; 
- card("11_uranus","URANUS","R 25,362 km","year 84 y","tilt 98°");ring(44,32,8,30,0);ball(44,32,22,0,-.6,.75);ring(44,32,8,30,1); }
-static void SC_53(int var) { char t[40]; (void)t; (void)var; 
- card("12_neptune","NEPTUNE","R 24,622 km","year 165 y","fast winds");ball(44,32,24,1,-.6,.7); }
-static void SC_54(int var) { char t[40]; (void)t; (void)var; 
- sky("13_eclipse",30);for(int i=0;i<1200;i++){double t=rn(628)/100.0,r=21+(rn(100)*rn(100))/700.0;dot(96+r*cos(t),32+r*sin(t),0);}gfx_fill(0,0,0,0,0);for(int y=-20;y<=20;y++){int h=(int)sqrt(400-y*y);gfx_hline(96-h,96+h,32+y,2);}ball(113,21,1,3,0,1);W(3,2,"SOLAR ECLIPSE"); }
-static void SC_55(int var) { char t[40]; (void)t; (void)var; 
- sky("14_asteroid_belt",15);ball(96,32,6,3,0,1);for(int i=0;i<700;i++){double t=rn(628)/100.0,r=55+rn(16);dot(96+r*cos(t),32+r*.34*sin(t),0);}for(int k=0;k<300;k++){double u=k*.021;if(k%3==0){dot(96+32*cos(u),32+11*sin(u),0);dot(96+90*cos(u),32+30*sin(u),0);}}ball(124,37,3,0,0,1);ball(20,42,5,1,0,1);W(3,2,"ASTEROID BELT"); }
-static void SC_56(int var) { char t[40]; (void)t; (void)var; 
- cur="15_hr_diagram";gfx_clear();gfx_vline(12,2,54,2);gfx_hline(12,188,54,2);for(int i=0;i<170;i++){double u=rn(100)/100.0;dot(22+u*150+rn(9)-4,8+u*42+rn(7)-3,2);}for(int i=0;i<40;i++)dot(130+rn(30),12+rn(10),2);for(int i=0;i<25;i++)dot(40+rn(30),40+rn(8),2);S(104,4,"giants");S(30,30,"dwarfs");S(84,20,"main sequence");S(14,57,"hot");SR(188,57,"cool");S(1,2,"L"); }
-static void SC_57(int var) { char t[40]; (void)t; (void)var; 
- frame("16_light_time","LIGHT TRAVEL",0,0,"NEXT",0);kv(0,"Moon","1.3 s");kv(1,"Sun","8 min 19 s");kv(2,"Andromeda","2.5 million y"); }
 const scene_t SCENES[] = {
   { "01_life", "fractal", SC_0, 0 },
   { "02_rule30", "fractal", SC_1, 0 },
@@ -253,34 +190,7 @@ const scene_t SCENES[] = {
   { "13_pythagoras_tree", "wonder", SC_26, 0 },
   { "14_collatz", "wonder", SC_27, 0 },
   { "15_mobius", "wonder", SC_28, 0 },
-  { "01_earth_moon", "cosmos", SC_29, 0 },
-  { "02_saturn", "cosmos", SC_30, 0 },
-  { "03_jupiter", "cosmos", SC_31, 0 },
-  { "04_mars", "cosmos", SC_32, 0 },
-  { "05_sun", "cosmos", SC_33, 0 },
-  { "06_solar_system", "cosmos", SC_34, 0 },
-  { "07_galaxy", "cosmos", SC_35, 0 },
-  { "08_black_hole", "cosmos", SC_36, 0 },
-  { "09_orion", "cosmos", SC_37, 0 },
-  { "10_moon_phases", "cosmos", SC_38, 0 },
-  { "11_kepler_orbit", "cosmos", SC_39, 0 },
-  { "12_tree_3d", "cosmos", SC_40, 0 },
-  { "13_flower_3d", "cosmos", SC_41, 0 },
-  { "01_andromeda", "cosmos", SC_42, 0 },
-  { "02_find_andromeda", "cosmos", SC_43, 0 },
-  { "03_collision", "cosmos", SC_44, 0 },
-  { "04_milky_way_side", "cosmos", SC_45, 0 },
-  { "05_orion_nebula", "cosmos", SC_46, 0 },
-  { "06_crab_nebula", "cosmos", SC_47, 0 },
-  { "07_pleiades", "cosmos", SC_48, 0 },
-  { "08_big_dipper", "cosmos", SC_49, 0 },
-  { "09_pulsar", "cosmos", SC_50, 0 },
-  { "10_comet", "cosmos", SC_51, 0 },
-  { "11_uranus", "cosmos", SC_52, 0 },
-  { "12_neptune", "cosmos", SC_53, 0 },
-  { "13_eclipse", "cosmos", SC_54, 0 },
-  { "14_asteroid_belt", "cosmos", SC_55, 0 },
-  { "15_hr_diagram", "cosmos", SC_56, 0 },
-  { "16_light_time", "cosmos", SC_57, 0 },
+  { "12_tree_3d", "wonder", SC_29, 0 },
+  { "13_flower_3d", "wonder", SC_30, 0 },
 };
-const int NSCENES = 58;
+const int NSCENES = 31;

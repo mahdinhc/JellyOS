@@ -59,3 +59,12 @@ bool rv_key(resview *r, int key) {
 void rv_add_toks(resview *r, const char *label, const tok *t, int n) {
   if (r->n >= 12) return; tline *l = &r->l[r->n++]; snprintf(l->label, sizeof l->label, "%s", label); l->n = n > 56 ? 56 : n; memcpy(l->t, t, l->n * sizeof(tok));
 }
+/* like form_draw, but shows values as plain decimals */
+void form_draw_dec(form *f) {
+  if (f->sel < f->top) f->top = f->sel; if (f->sel >= f->top + 4) f->top = f->sel - 3;
+  for (int r = 0; r < 4; r++) { int i = f->top + r; if (i >= f->n) break; int y = 8 + r * 14;
+    int x = gfx_text(&jy_fontL, 2, y, f->label[i], 2); x = gfx_text(&jy_fontL, x + 2, y, "=", 2);
+    if (i == f->sel && f->in.ed.n) ed_draw(&f->in.ed, x + 4, y + 11, 0, 188 - x - 4, 1);
+    else { char b[32]; snprintf(b, sizeof b, "%.10g", f->val[i]); gfx_text_r(&jy_fontL, 186, y, b, 2); }
+    if (i == f->sel && !f->in.ed.n) gfx_invert(0, y, 188, 14); }
+}

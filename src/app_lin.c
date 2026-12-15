@@ -8,7 +8,7 @@
 typedef struct { int r, c; double a[LN * LN]; } mat6;
 static mat6 LM[4]; static int ldef[4]; static double TT[27]; static int td[3] = { 2, 2, 2 }, tdef, tslice;
 enum { S_LIST, S_DIM, S_EDIT, S_RES };
-static int st, sel, ltop; static double D[36]; static form F; static grid G;
+static int st, sel, ltop, linked[4]; static double D[36]; static form F; static grid G;
 typedef struct { char lab[28]; int r, c; double v[36]; char txt[44]; } page;
 static page RP[12]; static int rn, rpg, rrow;
 static const char *const HC[] = { "1", "2", "3", "4", "5", "6" }, *const LD2[] = { "Row", "Col" }, *const LD3[] = { "d1", "d2", "d3" };
@@ -103,8 +103,9 @@ static void load_edit(void) {
   memset(D, 0, sizeof D);
   if (sel_is_t()) { for (int i = 0; i < td[0]; i++) for (int j = 0; j < td[1]; j++) D[i * td[1] + j] = TT[(i * td[1] + j) * td[2] + tslice]; grid_init(&G, D, td[1], td[0], td[0], HC); }
   else { mat6 *m = &LM[sel]; memcpy(D, m->a, sizeof D); grid_init(&G, D, m->c, m->r, m->r, HC); } G.adv = 1; G.rows = sel_is_t() ? td[0] : LM[sel].r; }
+static void share(int i) { if (LM[i].r <= 4 && LM[i].c <= 4) { M.matr[i] = (uint8_t)LM[i].r; M.matc[i] = (uint8_t)LM[i].c; M.matdef[i] = 1; linked[i] = 1; for (int k = 0; k < LM[i].r * LM[i].c; k++) M.mat[i][k] = LM[i].a[k]; } else if (linked[i]) { M.matdef[i] = 0; linked[i] = 0; } }
 static void store_edit(void) {
-  if (sel_is_t()) { for (int i = 0; i < td[0]; i++) for (int j = 0; j < td[1]; j++) TT[(i * td[1] + j) * td[2] + tslice] = D[i * td[1] + j]; } else memcpy(LM[sel].a, D, sizeof D); }
+  if (sel_is_t()) { for (int i = 0; i < td[0]; i++) for (int j = 0; j < td[1]; j++) TT[(i * td[1] + j) * td[2] + tslice] = D[i * td[1] + j]; } else { memcpy(LM[sel].a, D, sizeof D); share(sel); } }
 static int lin_menu(int id) {
   if (id == L_PICK) { t_permute(ui_picked()); st = S_RES; rpg = 0; rrow = 0; ui_menu_close(); return 1; }
   if (id < L_DET || id > L_SHOW) return 0; ui_menu_close(); rn = 0; rpg = rrow = 0;
@@ -132,15 +133,24 @@ static void lin_tools(void) { static menuitem T[22]; int n = 0;
     else { static const struct { const char *l; int id; } U[] = { { "Next slice", L_SLICE }, { "Show slices", L_SHOW }, { "Contract 1,2", L_C12 }, { "Contract 1,3", L_C13 }, { "Contract 2,3", L_C23 }, { "Permute", L_PERM }, { "Outer VctA,VctB", L_OUT2 }, { "Outer A,B,C -> T", L_OUT3 } };
       for (int i = 0; i < 8; i++) T[n++] = (menuitem){ U[i].l, U[i].id, 0, 0 }; } }
   ui_open_tools(T, n); }
-static void lin_enter(void) { g_xtick = NULL; st = S_LIST; sel = 0; if (!ldef[0] && !tdef) { /* worked examples so every tool has data */
-    LM[0] = (mat6){ 2, 2, { 2, 1, 1, 2 } }; ldef[0] = 1; LM[1] = (mat6){ 2, 2, { 4, 3, 6, 3 } }; ldef[1] = 1; for (int i = 0; i < 8; i++) TT[i] = i + 1; td[0] = td[1] = td[2] = 2; tdef = 1; } }
+/* MatA-D are the Matrix app's matrices: load them on entry; store_edit() writes changes back. */
+static void lin_enter(void) {
+  g_xtick = NULL; st = S_LIST; sel = 0;
+  for (int i = 0; i < 4; i++) {
+    if (M.matdef[i]) { LM[i].r = M.matr[i]; LM[i].c = M.matc[i]; memset(LM[i].a, 0, sizeof LM[i].a); for (int k = 0; k < LM[i].r * LM[i].c; k++) LM[i].a[k] = M.mat[i][k]; ldef[i] = 1; linked[i] = 1; }
+    else if (linked[i]) { ldef[i] = 0; linked[i] = 0; }   /* deleted in Matrix */
+  }
+  static int seeded;
+  if (!seeded) {   /* worked examples so every tool has data; they reach Matrix only once edited */
+    seeded = 1; if (!ldef[0]) { LM[0] = (mat6){ 2, 2, { 2, 1, 1, 2 } }; ldef[0] = 1; } if (!ldef[1]) { LM[1] = (mat6){ 2, 2, { 4, 3, 6, 3 } }; ldef[1] = 1; }
+    for (int i = 0; i < 8; i++) TT[i] = i + 1; td[0] = td[1] = td[2] = 2; tdef = 1; } }
 static void lin_key(int k) {
   switch (st) {
-    case S_LIST: if (k == JK_UP && sel > 0) sel--; else if (k == JK_DOWN && sel < 4) sel++; if (sel < ltop) ltop = sel; if (sel > ltop + 3) ltop = sel - 3;
+    case S_LIST: if (k == JK_BACK || k == JK_AC) { ui_launch(APP_MAT); break; } if (k == JK_UP && sel > 0) sel--; else if (k == JK_DOWN && sel < 4) sel++; if (sel < ltop) ltop = sel; if (sel > ltop + 3) ltop = sel - 3;
       if (k == JK_OK || k == JK_EXE) { if (sel_is_t() ? tdef : ldef[sel]) { st = S_EDIT; load_edit(); } else lin_menu(L_DIM); } break;
     case S_DIM: if (k == JK_AC || k == JK_BACK) { st = S_LIST; break; }
       if (form_key(&F, k)) { if (sel_is_t()) { int a = (int)F.val[0], b = (int)F.val[1], c = (int)F.val[2]; if (a < 1 || a > 3 || b < 1 || b > 3 || c < 1 || c > 3) { ui_error(E_RANGE, 0); break; } td[0] = a; td[1] = b; td[2] = c; tdef = 1; memset(TT, 0, sizeof TT); tslice = 0; }
-        else { int a = (int)F.val[0], b = (int)F.val[1]; if (a < 1 || a > LN || b < 1 || b > LN) { ui_error(E_RANGE, 0); break; } if (!ldef[sel] || LM[sel].r != a || LM[sel].c != b) memset(LM[sel].a, 0, sizeof LM[sel].a); LM[sel].r = a; LM[sel].c = b; ldef[sel] = 1; }
+        else { int a = (int)F.val[0], b = (int)F.val[1]; if (a < 1 || a > LN || b < 1 || b > LN) { ui_error(E_RANGE, 0); break; } if (!ldef[sel] || LM[sel].r != a || LM[sel].c != b) memset(LM[sel].a, 0, sizeof LM[sel].a); LM[sel].r = a; LM[sel].c = b; ldef[sel] = 1; share(sel); }
         st = S_EDIT; load_edit(); } break;
     case S_EDIT: if ((k == JK_AC && !G.in.ed.n) || k == JK_BACK) { store_edit(); st = S_LIST; break; }
       if (k == JK_ADD && sel_is_t()) { store_edit(); tslice = (tslice + 1) % td[2]; load_edit(); break; }

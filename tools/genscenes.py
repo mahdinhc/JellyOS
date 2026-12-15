@@ -3,7 +3,8 @@
    usage: genscenes.py <ideas/code dir> > src/scenes.c   (games / chem / bio files are not used)"""
 import re, sys, os
 src = sys.argv[1]
-FILES = [("05_crazy.c", "fractal"), ("06_math_wonders.c", "wonder"), ("07_cosmos.c", "cosmos"), ("08_deep_space.c", "cosmos")]
+FILES = [("05_crazy.c", "fractal"), ("06_math_wonders.c", "wonder"), ("07_cosmos.c", "wonder")]
+ONLY = {"07_cosmos.c": ("12_tree_3d", "13_flower_3d")}   # the space scenes are drawn by the Astronomy app
 
 def items(text):
     """split a C statement list into top-level items (';' or '}' at depth 0)."""
@@ -42,7 +43,8 @@ for fn, group in FILES:
     for it in items(body):
         sc += it
         if "save();" in it:
-            scenes.append((sc, group)); sc = ""
+            if fn not in ONLY or any(n in sc for n in ONLY[fn]): scenes.append((sc, group))
+            sc = ""
 
 out = [header.replace("#include \"core.h\"", "#include \"core.h\"\n#include \"scenes.h\""), "static void save(void) {}\n"] + helpers
 out[0] = out[0].replace("static void save(void){char p[99];sprintf(p,\"out/%s.pgm\",cur);FILE*f=fopen(p,\"wb\");fprintf(f,\"P5 192 64 255\\n\");fwrite(FB,1,sizeof FB,f);fclose(f);}", "")
