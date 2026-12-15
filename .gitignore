@@ -1,4 +1,6 @@
 # Compiled objects, libraries, and resources
+/src/*o
+/include/*o
 *.o
 *.obj
 *.a

@@ -1,8 +1,7 @@
 # JellyOS 1.0
 
-A small, open-source (MIT) **calculator operating system in C11** for scientific calculators, modelled on the
-UI and feature set described in the fx-570CW / fx-991CW user manual: HOME app grid, natural textbook display,
-menus (SETTINGS / CATALOG / TOOLS / FORMAT), 13 apps, exact arithmetic. Includes an **emulator** (X11 + headless).
+A small, open-source (MIT) **calculator operating system in C11** for scientific calculators, featuring a
+HOME app grid, natural textbook display, menus (SETTINGS / CATALOG / TOOLS / FORMAT), 13 apps, exact arithmetic. Includes an **emulator** (X11 + Win32 + headless).
 
 * Core: plain C11, **no heap, no libc I/O**, libm only. A host needs 3 calls: `jy_key()`, `jy_tick()`, `jy_framebuffer()`.
 * LCD model: 192x64, 3 pixel levels (off / dim / on). 4 text lines at 14 px, 5 px "S" font status bar.

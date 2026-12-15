@@ -291,7 +291,15 @@ static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
   }
 }
 static void home_draw(void) {
-  int row0 = home_sel / 3; int top = row0 > 0 ? (row0 >= 1 ? row0 - (row0 % 2 ? 0 : 0) : 0) : 0; if (home_sel / 3 >= 2) top = home_sel / 3 - 1; if (top > 3) top = 3;
+  static int home_top = 0;
+  int row0 = home_sel / 3;
+  int total_rows = (APP_COUNT + 2) / 3;
+  int max_top = total_rows > 2 ? total_rows - 2 : 0;
+  if (row0 < home_top) home_top = row0;
+  if (row0 >= home_top + 2) home_top = row0 - 1;
+  if (home_top > max_top) home_top = max_top;
+  if (home_top < 0) home_top = 0;
+  int top = home_top;
   for (int r = 0; r < 2; r++) for (int c = 0; c < 3; c++) {
     int k = (top + r) * 3 + c; if (k >= APP_COUNT) continue;
     int x = 6 + c * 62, y = 11 + r * 27;
@@ -299,7 +307,8 @@ static void home_draw(void) {
     const char *nm = APP_NAME[k]; int w = gfx_text_w(&jy_fontS, nm); gfx_text(&jy_fontS, x + 28 - w / 2, y + 18, nm, 2);
     if (k == home_sel) gfx_invert(x + 2, y - 2, 56, 28);
   }
-  if (top > 0) gfx_tri(JY_LCD_W - 8, 10, 0, 3, 2); if (top < 3) gfx_tri(JY_LCD_W - 8, 58, 1, 3, 2);
+  if (top > 0) gfx_tri(JY_LCD_W - 8, 10, 0, 3, 2);
+  if (top < max_top) gfx_tri(JY_LCD_W - 8, 58, 1, 3, 2);
 }
 void ui_goto_home(void) { g_screen = SC_HOME; md = 0; g_overlay = OV_NONE; g_cs = NULL; }
 void ui_launch(int app) { if (g_exam && app >= APP_NUM && app != APP_SYS) { ui_message("Exam mode", "App is locked"); return; } g_app = app; g_screen = SC_APP; g_cs = NULL; g_overlay = OV_NONE; md = 0; g_xtick = NULL; g_xtitle = NULL; APPS[app]->enter(); }

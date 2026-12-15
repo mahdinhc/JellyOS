@@ -68,7 +68,7 @@ void emu_draw_body(uint32_t *img, int pressed, int shift, int alpha) {
   for (int y = 0; y < EMU_H; y++) for (int x = 0; x < EMU_W; x++) img[y * EMU_W + x] = mix(0x2A2D33, 0x23262B, y * 256 / EMU_H);
   rrect(4, 4, EMU_W - 8, EMU_H - 8, 26, 0x33373E); rrect(8, 8, EMU_W - 16, EMU_H - 16, 24, 0x2B2E34);
   /* brand */
-  text(&jy_fontL, 28, 16, "JellyOS", 0xE8E8EE); text(&jy_fontS, 28 + 7 * 7 + 6, 22, "SCIENTIFIC  CW-991", 0xB9BCC6);
+  text(&jy_fontL, 28, 16, "JellyOS", 0xE8E8EE); text(&jy_fontS, 28 + 7 * 7 + 6, 22, "SCIENTIFIC", 0xB9BCC6);
   /* LCD bezel and screen */
   rrect(18, 36, EMU_W - 36, 140, 8, 0x1A1C20); rrect(24, 41, EMU_W - 48, 130, 4, 0x0E0F11);
   { static uint32_t lcd[384 * 128]; emu_draw_lcd_only(lcd, 2); for (int y = 0; y < 128; y++) for (int x = 0; x < 384; x++) px(28 + x, 42 + y, lcd[y * 384 + x]); }

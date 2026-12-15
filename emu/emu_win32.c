@@ -28,6 +28,8 @@
 typedef struct {
   int key;
   const wchar_t *label;
+  const wchar_t *sh;
+  const wchar_t *al;
   const wchar_t *tip;
   int x, y, w, h;
 } WinKey;
@@ -36,8 +38,10 @@ static HWND g_hwnd_main;
 static HWND g_hwnd_paintbox;
 static HWND g_hwnd_tip;
 static HFONT g_font_ui;
+static HFONT g_font_top;
 static HFONT g_font_brand;
 static HFONT g_font_sub;
+static WinKey g_keys[JK_COUNT];
 static uint32_t g_lcd_buf[LCD_W * LCD_H];
 
 static int g_queue[512], g_qh, g_qt;
@@ -59,6 +63,14 @@ static void load_state(void) {
   if (b && fread(b, 1, n, f) == n) jy_persist_load(b, n);
   free(b);
   fclose(f);
+}
+
+static int win32_battery(void) {
+  SYSTEM_POWER_STATUS sps;
+  if (GetSystemPowerStatus(&sps) && sps.BatteryLifePercent <= 100) {
+    return (int)sps.BatteryLifePercent;
+  }
+  return -1;
 }
 
 static void save_state(void) {
@@ -183,8 +195,9 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 }
 
 static void add_button(HWND parent, const WinKey *wk) {
+  if (wk->key > 0 && wk->key < JK_COUNT) g_keys[wk->key] = *wk;
   HWND btn = CreateWindowExW(
-    0, L"BUTTON", wk->label,
+    0, L"BUTTON", L"",
     WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
     wk->x, wk->y, wk->w, wk->h,
     parent, (HMENU)(UINT_PTR)(ID_BTN_BASE + wk->key),
@@ -210,6 +223,9 @@ static void build_controls(HWND hwnd) {
   g_font_ui = CreateFontW(-11, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                           CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+  g_font_top = CreateFontW(-8, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                           CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
   g_font_brand = CreateFontW(-12, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                              CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
@@ -222,7 +238,7 @@ static void build_controls(HWND hwnd) {
     WS_CHILD | WS_VISIBLE | SS_LEFT, 8, 4, 60, 14, hwnd, NULL, hInst, NULL);
   SendMessageW(lbl_brand, WM_SETFONT, (WPARAM)g_font_brand, TRUE);
 
-  HWND lbl_sub = CreateWindowExW(0, L"STATIC", L"SCIENTIFIC CW-991",
+  HWND lbl_sub = CreateWindowExW(0, L"STATIC", L"SCIENTIFIC",
     WS_CHILD | WS_VISIBLE | SS_RIGHT, 140, 5, 152, 14, hwnd, NULL, hInst, NULL);
   SendMessageW(lbl_sub, WM_SETFONT, (WPARAM)g_font_sub, TRUE);
 
@@ -249,85 +265,127 @@ static void build_controls(HWND hwnd) {
 
   /* Header row (6 buttons across 284px: 6*44 + 5*4 = 284) */
   const WinKey hdr[] = {
-    { JK_SHIFT,    L"SHF",  L"SHIFT (F1)",              8 + 0 * 48, 112, 44, 21 },
-    { JK_ALPHA,    L"ALP",  L"ALPHA (F2 / Tab)",        8 + 1 * 48, 112, 44, 21 },
-    { JK_HOME,     L"HOME", L"HOME | SHIFT: QR (F3)",   8 + 2 * 48, 112, 44, 21 },
-    { JK_CATALOG,  L"CAT",  L"CATALOG (F4)",            8 + 3 * 48, 112, 44, 21 },
-    { JK_TOOLS,    L"TOOL", L"TOOLS (F5)",              8 + 4 * 48, 112, 44, 21 },
-    { JK_SETTINGS, L"SET",  L"SETTINGS (F6)",           8 + 5 * 48, 112, 44, 21 },
+    { JK_SHIFT,    L"SHF",  NULL,   NULL, L"SHIFT (F1)",            8 + 0 * 48, 112, 44, 22 },
+    { JK_ALPHA,    L"ALP",  NULL,   NULL, L"ALPHA (F2 / Tab)",      8 + 1 * 48, 112, 44, 22 },
+    { JK_HOME,     L"HOME", L"QR",  NULL, L"HOME | SHIFT: QR (F3)", 8 + 2 * 48, 112, 44, 22 },
+    { JK_CATALOG,  L"CAT",  NULL,   NULL, L"CATALOG (F4)",          8 + 3 * 48, 112, 44, 22 },
+    { JK_TOOLS,    L"TOOL", NULL,   NULL, L"TOOLS (F5)",            8 + 4 * 48, 112, 44, 22 },
+    { JK_SETTINGS, L"SET",  NULL,   NULL, L"SETTINGS (F6)",         8 + 5 * 48, 112, 44, 22 },
   };
   for (size_t i = 0; i < sizeof hdr / sizeof hdr[0]; i++) add_button(hwnd, &hdr[i]);
 
   /* Navigation cluster + BACK / ON */
   const WinKey nav[] = {
-    { JK_BACK,  L"BACK",   L"Back (F7 / b)",       8,   137, 58, 22 },
-    { JK_ON,    L"ON",     L"SHIFT: OFF | (F8)",   234, 137, 58, 22 },
-    { JK_UP,    L"\x25B2", L"Up",                  129, 137, 42, 20 },
-    { JK_LEFT,  L"\x25C0", L"Left",                84,  159, 42, 20 },
-    { JK_OK,    L"OK",     L"OK (Space)",          129, 159, 42, 20 },
-    { JK_RIGHT, L"\x25B6", L"Right",               174, 159, 42, 20 },
-    { JK_DOWN,  L"\x25BC", L"Down",                129, 181, 42, 20 },
+    { JK_BACK,  L"BACK",   NULL,   NULL, L"Back (F7 / b)",       8,   138, 58, 22 },
+    { JK_ON,    L"ON",     L"OFF", NULL, L"SHIFT: OFF | (F8)",   234, 138, 58, 22 },
+    { JK_UP,    L"\x25B2", NULL,   NULL, L"Up",                  129, 138, 42, 20 },
+    { JK_LEFT,  L"\x25C0", NULL,   NULL, L"Left",                84,  160, 42, 20 },
+    { JK_OK,    L"OK",     NULL,   NULL, L"OK (Space)",          129, 160, 42, 20 },
+    { JK_RIGHT, L"\x25B6", NULL,   NULL, L"Right",               174, 160, 42, 20 },
+    { JK_DOWN,  L"\x25BC", NULL,   NULL, L"Down",                129, 182, 42, 20 },
   };
   for (size_t i = 0; i < sizeof nav / sizeof nav[0]; i++) add_button(hwnd, &nav[i]);
 
   /* Scientific function rows (3 rows x 5 across 282px: 5*54 + 4*3 = 282) */
-  const struct { int key; const wchar_t *lab; const wchar_t *tip; } fn[] = {
-    { JK_FRAC, L"\x25AA/\x25AA",       L"SHIFT: Mixed fraction | (f)" },
-    { JK_SQRT, L"\x221A\x25AA",        L"SHIFT: \x00B3\x221A | (r)" },
-    { JK_SQR,  L"x\x00B2",             L"SHIFT: x\x00B3 | (q)" },
-    { JK_POW,  L"x^\x25AA",            L"SHIFT: \x25AA\x221A | (^ or p)" },
-    { JK_LOG,  L"log",                 L"SHIFT: 10^x | (l)" },
-    { JK_LN,   L"ln",                  L"SHIFT: e^x | (n)" },
-    { JK_NEG,  L"(-)",                 L"SHIFT: \x2220 | ALPHA: A | (~ or _)" },
-    { JK_DMS,  L"\x00B0\x2032\x2033",  L"ALPHA: B | (d)" },
-    { JK_INV,  L"x\x207B\x00B9",       L"SHIFT: x! | ALPHA: C | (i)" },
-    { JK_SIN,  L"sin",                 L"SHIFT: sin\x207B\x00B9 | ALPHA: D | (s)" },
-    { JK_COS,  L"cos",                 L"SHIFT: cos\x207B\x00B9 | ALPHA: E | (c)" },
-    { JK_TAN,  L"tan",                 L"SHIFT: tan\x207B\x00B9 | ALPHA: F | (t)" },
-    { JK_LPAR, L"(",                   L"SHIFT: |\x25AA| | ALPHA: z" },
-    { JK_RPAR, L")",                   L"SHIFT: , | ALPHA: y" },
-    { JK_VARX, L"x",                   L"Variable x" },
+  const struct { int key; const wchar_t *lab, *sh, *al, *tip; } fn[] = {
+    { JK_FRAC, L"\x25AA/\x25AA",       L"a b/c",           NULL, L"SHIFT: Mixed fraction | (f)" },
+    { JK_SQRT, L"\x221A\x25AA",        L"\x00B3\x221A",    NULL, L"SHIFT: \x00B3\x221A | (r)" },
+    { JK_SQR,  L"x\x00B2",             L"x\x00B3",         NULL, L"SHIFT: x\x00B3 | (q)" },
+    { JK_POW,  L"x^\x25AA",            L"\x25AA\x221A",    NULL, L"SHIFT: \x25AA\x221A | (^ or p)" },
+    { JK_LOG,  L"log",                 L"10^x",            NULL, L"SHIFT: 10^x | (l)" },
+    { JK_LN,   L"ln",                  L"e^x",             NULL, L"SHIFT: e^x | (n)" },
+    { JK_NEG,  L"(-)",                 L"\x2220",          L"A", L"SHIFT: \x2220 | ALPHA: A | (~ or _)" },
+    { JK_DMS,  L"\x00B0\x2032\x2033",  NULL,               L"B", L"ALPHA: B | (d)" },
+    { JK_INV,  L"x\x207B\x00B9",       L"x!",              L"C", L"SHIFT: x! | ALPHA: C | (i)" },
+    { JK_SIN,  L"sin",                 L"sin\x207B\x00B9", L"D", L"SHIFT: sin\x207B\x00B9 | ALPHA: D | (s)" },
+    { JK_COS,  L"cos",                 L"cos\x207B\x00B9", L"E", L"SHIFT: cos\x207B\x00B9 | ALPHA: E | (c)" },
+    { JK_TAN,  L"tan",                 L"tan\x207B\x00B9", L"F", L"SHIFT: tan\x207B\x00B9 | ALPHA: F | (t)" },
+    { JK_LPAR, L"(",                   L"|\x25AA|",        L"z", L"SHIFT: |\x25AA| | ALPHA: z" },
+    { JK_RPAR, L")",                   L",",               L"y", L"SHIFT: , | ALPHA: y" },
+    { JK_VARX, L"x",                   NULL,               NULL, L"Variable x" },
   };
   for (int i = 0; i < 15; i++) {
-    WinKey wk = { fn[i].key, fn[i].lab, fn[i].tip, 9 + (i % 5) * 57, 206 + (i / 5) * 25, 54, 22 };
+    WinKey wk = { fn[i].key, fn[i].lab, fn[i].sh, fn[i].al, fn[i].tip, 9 + (i % 5) * 57, 206 + (i / 5) * 26, 54, 23 };
     add_button(hwnd, &wk);
   }
 
   /* STO / ENG / FORMAT row */
   const WinKey mem[] = {
-    { JK_STO,    L"STO", L"Store variable (v)", 9,   282, 111, 22 },
-    { JK_ENG,    L"ENG", L"Engineering (g)",    123, 282, 111, 22 },
-    { JK_FORMAT, L"FMT", L"FORMAT menu (m)",    237, 282, 54,  22 },
+    { JK_STO,    L"STO", NULL, NULL, L"Store variable (v)", 9,   285, 111, 22 },
+    { JK_ENG,    L"ENG", NULL, NULL, L"Engineering (g)",    123, 285, 111, 22 },
+    { JK_FORMAT, L"FMT", NULL, NULL, L"FORMAT menu (m)",    237, 285, 54,  22 },
   };
   for (size_t i = 0; i < sizeof mem / sizeof mem[0]; i++) add_button(hwnd, &mem[i]);
 
   /* Number pad (4 rows x 5) */
-  const struct { int key; const wchar_t *lab; const wchar_t *tip; } num[] = {
-    { JK_7,     L"7",          NULL },
-    { JK_8,     L"8",          NULL },
-    { JK_9,     L"9",          NULL },
-    { JK_DEL,   L"DEL",        L"SHIFT: INS | (Backspace)" },
-    { JK_AC,    L"AC",         L"SHIFT: OFF | (Esc / Delete)" },
-    { JK_4,     L"4",          NULL },
-    { JK_5,     L"5",          NULL },
-    { JK_6,     L"6",          NULL },
-    { JK_MUL,   L"\x00D7",     L"Multiply (*)" },
-    { JK_DIV,   L"\x00F7",     L"Divide (/)" },
-    { JK_1,     L"1",          NULL },
-    { JK_2,     L"2",          NULL },
-    { JK_3,     L"3",          NULL },
-    { JK_ADD,   L"+",          NULL },
-    { JK_SUB,   L"-",          NULL },
-    { JK_0,     L"0",          NULL },
-    { JK_DOT,   L".",          L"SHIFT: Ran#" },
-    { JK_EXP10, L"10^x",       L"\x00D7" L"10^x | SHIFT: \x03C0 | (e)" },
-    { JK_ANS,   L"Ans",        L"SHIFT: e | (a)" },
-    { JK_EXE,   L"EXE",        L"SHIFT: \x2248 | (Enter / =)" },
+  const struct { int key; const wchar_t *lab, *sh, *al, *tip; } num[] = {
+    { JK_7,     L"7",          NULL,      NULL, NULL },
+    { JK_8,     L"8",          NULL,      NULL, NULL },
+    { JK_9,     L"9",          NULL,      NULL, NULL },
+    { JK_DEL,   L"DEL",        L"INS",    NULL, L"SHIFT: INS | (Backspace)" },
+    { JK_AC,    L"AC",         L"OFF",    NULL, L"SHIFT: OFF | (Esc / Delete)" },
+    { JK_4,     L"4",          NULL,      NULL, NULL },
+    { JK_5,     L"5",          NULL,      NULL, NULL },
+    { JK_6,     L"6",          NULL,      NULL, NULL },
+    { JK_MUL,   L"\x00D7",     NULL,      NULL, L"Multiply (*)" },
+    { JK_DIV,   L"\x00F7",     NULL,      NULL, L"Divide (/)" },
+    { JK_1,     L"1",          NULL,      NULL, NULL },
+    { JK_2,     L"2",          NULL,      NULL, NULL },
+    { JK_3,     L"3",          NULL,      NULL, NULL },
+    { JK_ADD,   L"+",          NULL,      NULL, NULL },
+    { JK_SUB,   L"-",          NULL,      NULL, NULL },
+    { JK_0,     L"0",          NULL,      NULL, NULL },
+    { JK_DOT,   L".",          L"Ran#",   NULL, L"SHIFT: Ran#" },
+    { JK_EXP10, L"10^x",       L"\x03C0", NULL, L"\x00D7" L"10^x | SHIFT: \x03C0 | (e)" },
+    { JK_ANS,   L"Ans",        L"e",      NULL, L"SHIFT: e | (a)" },
+    { JK_EXE,   L"EXE",        L"\x2248", NULL, L"SHIFT: \x2248 | (Enter / =)" },
   };
   for (int i = 0; i < 20; i++) {
-    WinKey wk = { num[i].key, num[i].lab, num[i].tip, 9 + (i % 5) * 57, 310 + (i / 5) * 36, 54, 32 };
+    WinKey wk = { num[i].key, num[i].lab, num[i].sh, num[i].al, num[i].tip, 9 + (i % 5) * 57, 312 + (i / 5) * 36, 54, 32 };
     add_button(hwnd, &wk);
   }
+}
+
+static LRESULT draw_button_labels(LPNMCUSTOMDRAW nmcd) {
+  int id = (int)nmcd->hdr.idFrom - ID_BTN_BASE;
+  if (id <= 0 || id >= JK_COUNT || !g_keys[id].label) return CDRF_DODEFAULT;
+  if (nmcd->dwDrawStage == CDDS_PREPAINT) return CDRF_NOTIFYPOSTPAINT;
+  if (nmcd->dwDrawStage != CDDS_POSTPAINT) return CDRF_DODEFAULT;
+
+  const WinKey *wk = &g_keys[id];
+  HDC hdc = nmcd->hdc;
+  RECT rc = nmcd->rc;
+  if (nmcd->uItemState & CDIS_SELECTED) OffsetRect(&rc, 1, 1);
+
+  int old_bk = SetBkMode(hdc, TRANSPARENT);
+  HFONT old_font = (HFONT)GetCurrentObject(hdc, OBJ_FONT);
+
+  int has_top = (wk->sh != NULL || wk->al != NULL);
+  if (has_top) {
+    RECT rcTop = rc;
+    rcTop.left += 3;
+    rcTop.right -= 3;
+    rcTop.top += 1;
+    SelectObject(hdc, g_font_top);
+    if (wk->sh) {
+      SetTextColor(hdc, RGB(175, 110, 0));
+      DrawTextW(hdc, wk->sh, -1, &rcTop, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+    }
+    if (wk->al) {
+      SetTextColor(hdc, RGB(195, 40, 40));
+      DrawTextW(hdc, wk->al, -1, &rcTop, DT_RIGHT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+    }
+  }
+
+  RECT rcMain = rc;
+  if (has_top) rcMain.top += 8;
+  SelectObject(hdc, g_font_ui);
+  SetTextColor(hdc, GetSysColor(COLOR_BTNTEXT));
+  DrawTextW(hdc, wk->label, -1, &rcMain, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+  SelectObject(hdc, old_font);
+  SetBkMode(hdc, old_bk);
+  return CDRF_DODEFAULT;
 }
 
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -336,6 +394,14 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
       build_controls(hwnd);
       SetTimer(hwnd, TIMER_ID, TIMER_MS, NULL);
       return 0;
+
+    case WM_NOTIFY: {
+      LPNMHDR hdr = (LPNMHDR)lParam;
+      if (hdr && hdr->code == NM_CUSTOMDRAW) {
+        return draw_button_labels((LPNMCUSTOMDRAW)lParam);
+      }
+      break;
+    }
 
     case WM_COMMAND:
       if (HIWORD(wParam) == BN_CLICKED) {
@@ -387,6 +453,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
       save_state();
       if (g_font_brand) DeleteObject(g_font_brand);
       if (g_font_sub) DeleteObject(g_font_sub);
+      if (g_font_top) DeleteObject(g_font_top);
       if (g_font_ui && g_font_ui != GetStockObject(DEFAULT_GUI_FONT)) DeleteObject(g_font_ui);
       PostQuitMessage(0);
       return 0;
@@ -421,6 +488,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   INITCOMMONCONTROLSEX icc = { sizeof icc, ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES };
   InitCommonControlsEx(&icc);
 
+  jy_host_battery = win32_battery;
+  jy_host_flush = save_state;
   load_state();
   jy_init();
   jy_key(JK_NONE);
