@@ -40,6 +40,11 @@ bool           jy_take_dirty(void);
 int            jy_contrast(void);             /* 1 (light) .. 9 (dark) */           /* true if the LCD changed since last call*/
 
 /* Persistent memory (Ans, variables, settings, f(x)/g(x), matrices ...). */
+/* optional host callbacks used by the System app (all may stay NULL) */
+extern int  (*jy_host_battery)(void);          /* charge in percent, -1 if unknown */
+extern void (*jy_host_flush)(void);            /* write persistent memory to flash now */
+extern int  (*jy_host_usb)(int op);            /* 0 back up, 1 restore, 2 numpad mode; returns 0 on success */
+extern void (*jy_host_backlight)(int percent);
 size_t         jy_persist_size(void);
 void           jy_persist_save(void *buf);
 bool           jy_persist_load(const void *buf, size_t n);

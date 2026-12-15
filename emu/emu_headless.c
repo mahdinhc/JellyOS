@@ -9,9 +9,10 @@
 #include <string.h>
 static uint32_t body[EMU_W * EMU_H]; static uint32_t big[192 * 6 * 64 * 6];
 static void press(int k) { if (k) jy_key(k); }
+static int hb(void) { return 78; }
 int main(int argc, char **argv) {
   FILE *in = argc > 1 ? fopen(argv[1], "r") : stdin; if (!in) { perror("script"); return 1; }
-  jy_init(); jy_key(JK_NONE);
+  jy_host_battery = hb; jy_init(); jy_key(JK_NONE);
   char line[1024];
   while (fgets(line, sizeof line, in)) {
     char *p = line; while (*p == ' ') p++; size_t L = strlen(p); while (L && (p[L - 1] == '\n' || p[L - 1] == '\r')) p[--L] = 0;

@@ -16,6 +16,8 @@ static void load_state(void) {
   char p[512]; snprintf(p, sizeof p, "%s/.jellyos.sav", getenv("HOME") ? getenv("HOME") : "."); FILE *f = fopen(p, "rb"); if (!f) return;
   size_t n = jy_persist_size(); void *b = malloc(n); if (b && fread(b, 1, n, f) == n) jy_persist_load(b, n); free(b); fclose(f);
 }
+static int emu_battery(void) { return 78; }
+static void save_state(void);
 static void save_state(void) {
   char p[512]; snprintf(p, sizeof p, "%s/.jellyos.sav", getenv("HOME") ? getenv("HOME") : "."); FILE *f = fopen(p, "wb"); if (!f) return;
   size_t n = jy_persist_size(); void *b = malloc(n); if (b) { jy_persist_save(b); fwrite(b, 1, n, f); } free(b); fclose(f);
@@ -44,7 +46,7 @@ int main(int argc, char **argv) {
   XSizeHints *sh = XAllocSizeHints(); sh->flags = PMinSize | PMaxSize; sh->min_width = sh->max_width = EMU_W; sh->min_height = sh->max_height = EMU_H; XSetWMNormalHints(d, w, sh);
   Atom wm = XInternAtom(d, "WM_DELETE_WINDOW", False); XSetWMProtocols(d, w, &wm, 1); XMapWindow(d, w);
   GC gc = XCreateGC(d, w, 0, NULL); XImage *xi = XCreateImage(d, DefaultVisual(d, sc), DefaultDepth(d, sc), ZPixmap, 0, (char *)img, EMU_W, EMU_H, 32, 0);
-  load_state(); jy_init(); jy_key(JK_NONE); long last = now_ms(); int running = 1; (void)SCALE;
+  jy_host_battery = emu_battery; jy_host_flush = save_state; load_state(); jy_init(); jy_key(JK_NONE); long last = now_ms(); int running = 1; (void)SCALE;
   while (running) {
     while (XPending(d)) {
       XEvent e; XNextEvent(d, &e);

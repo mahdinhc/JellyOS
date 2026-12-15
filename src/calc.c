@@ -32,7 +32,9 @@ static void load_hist(calcscr *c, int idx) {
   ed_set_toks(&c->ed, c->hist[idx].in, c->hist[idx].inn); c->res = c->hist[idx].val; c->shown = 1; c->resmode = RM_STD; c->eng_mode = 0; build_result(c);
 }
 void cs_exec(calcscr *c) { cs_key(c, JK_EXE); }
+const char *g_egg; static int egg_math;
 static void do_exec(calcscr *c, bool decimal) {
+  g_egg = NULL;
   jv v; int ep = 0;
   if (c->ed.n == 0) return;
   { bool tpl = false; int depth = 0; for (int i = 0; i < c->ed.n; i++) { tok q = c->ed.t[i]; if (TK_IS_OPEN(q)) tpl = true; if (q == TK_LPAR || (q >= TK_FUNC0 && q < TK_FUNC0 + FN_COUNT)) depth++; else if (q == TK_RPAR && depth > 0) depth--; }
@@ -40,7 +42,8 @@ static void do_exec(calcscr *c, bool decimal) {
   int e = jy_eval_toks(c->ed.t, c->ed.n, &v, &ep, c->flags);
   if (!e && (c->flags & CF_BASEN)) { double x = v.x; if (x > 2147483647.0 || x < -2147483648.0) e = E_MATH; }
   if (!e && v.t == V_VEC && v.rows == 1 && v.cols == 2 && !(c->flags & 8)) { /* Pol/Rec returns 2 values: show as r, theta */ }
-  if (e) { ui_error(e, ep); return; }
+  if (e) { if (e == E_MATH && ++egg_math >= 10) { g_egg = "Ten times? Really?"; egg_math = 0; } ui_error(e, ep); return; }
+  egg_math = 0; if (v.t == V_REAL) { if (fabs(v.x - 0.7734) < 1e-12) g_egg = "turn me over!"; else if (v.x == 42) g_egg = "Don't panic."; }
   c->res = v; c->resmode = decimal ? RM_DEC : RM_STD; c->shown = 1; c->eng_mode = 0; jy_eng_shift = 0;
   if (v.t == V_MAT) { M.matr[4] = v.rows; M.matc[4] = v.cols; memcpy(M.mat[4], v.m, sizeof v.m); M.matdef[4] = 1; c->rn = 0; }
   else if (v.t == V_VEC) { M.vecn[4] = v.cols; memcpy(M.vec[4], v.m, 4 * sizeof(double)); M.vecdef[4] = 1; }
@@ -170,7 +173,7 @@ static void draw_matrix(calcscr *c) {
   (void)b; gfx_text(&jy_fontM, 0, 22, "\xe2\x8e\xa1", 0);
   gfx_vline(8, 20, 20 + (R > 4 ? 4 : R) * 12 + 2, 2); gfx_vline(x0 + C * cw + 2, 20, 20 + (R > 4 ? 4 : R) * 12 + 2, 2);
 }
-void cs_draw(calcscr *c) {
+static void cs_draw_main(calcscr *c) {
   bool line = M.st.io >= IO_LL; int size = 0;
   if (c->shown && (c->res.t == V_MAT || c->res.t == V_VEC) && !(c->flags & CF_BASEN)) { draw_matrix(c); return; }
   if (!line) {
@@ -207,3 +210,5 @@ void cs_draw(calcscr *c) {
     draw_toks(c->hist[k].in, c->hist[k].inn, 2, 8 + r * rowh + f->base, size, 0, 190); r--;
   }
 }
+
+void cs_draw(calcscr *c) { cs_draw_main(c); if (g_egg && c->shown && g_screen == SC_APP && g_overlay == 0) gfx_text(&jy_fontS, 2, 57, g_egg, 2); }

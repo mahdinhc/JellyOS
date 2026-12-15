@@ -6,10 +6,12 @@
 bool g_shift, g_alpha, g_powered = true, g_dirty = true;
 int g_app = APP_CALC, g_screen = SC_HOME, g_blink = 1, g_overlay = 0;
 uint32_t g_idle_ms = 0;
+const char *g_xtitle; int g_fullscreen; int g_exam;
+int (*jy_host_battery)(void); void (*jy_host_flush)(void); int (*jy_host_usb)(int op); void (*jy_host_backlight)(int percent); void (*g_xtick)(uint32_t ms);
 static uint32_t blink_ms = 0;
 const char *const APP_NAME[APP_COUNT] = { "Calculate", "Statistics", "Distribution", "Spreadsheet", "Table", "Equation", "Inequality",
-  "Complex", "Base-N", "Matrix", "Vector", "Ratio", "Math Box" };
-const appvt *APPS[APP_COUNT] = { &app_calc, &app_stat, &app_dist, &app_sheet, &app_table, &app_eq, &app_ineq, &app_cplx, &app_base, &app_mat, &app_vec, &app_ratio, &app_mbox };
+  "Complex", "Base-N", "Matrix", "Vector", "Ratio", "Math Box", "Number", "Science", "Tests", "Calculus", "Graph", "Graph 3D", "Lin Algebra", "Fractals", "Wonders", "Cosmos", "Astro", "Sky Map", "System", "Program", "Data" };
+const appvt *APPS[APP_COUNT] = { &app_calc, &app_stat, &app_dist, &app_sheet, &app_table, &app_eq, &app_ineq, &app_cplx, &app_base, &app_mat, &app_vec, &app_ratio, &app_mbox, &app_num, &app_sci, &app_tst, &app_cal, &app_graph, &app_g3d, &app_lin, &app_fract, &app_wond, &app_cosm, &app_ast, &app_sky, &app_sys, &app_prog, &app_dat };
 enum { OV_NONE, OV_MENU, OV_ERROR, OV_CONTRAST, OV_GETSTARTED, OV_QR, OV_INPUT, OV_MSG, OV_CONFIRM };
 static int home_sel = 0;
 
@@ -195,6 +197,7 @@ static int st_batt(int x) {
   gfx_rect(x, 1, 9, 5, 2); gfx_fill(x + 9, 2, 2, 3, 2); gfx_fill(x + 2, 3, 2, 1, 2); return x + 13;
 }
 void ui_status(void) {
+  if (g_fullscreen && g_screen == SC_APP) return;
   const jy_font *f = &jy_fontS; int x = 1;
   gfx_fill(0, 0, JY_LCD_W, 8, 0);
   if (g_shift) x = st_box(x, 3, 1);
@@ -213,6 +216,8 @@ void ui_status(void) {
     }
   }
   (void)st_batt;
+  if (g_exam) { gfx_text(f, 100, 0, "EXAM", 2); }
+  if (g_xtitle && g_screen == SC_APP) { int w = gfx_text_w(f, g_xtitle); gfx_fill(JY_LCD_W - w - 3, 0, w + 3, 8, 0); gfx_text(f, JY_LCD_W - w - 1, 0, g_xtitle, 2); }
   gfx_hline(0, JY_LCD_W - 1, 7, 0);
 }
 /* ------------------------------------------------ HOME */
@@ -222,6 +227,7 @@ static void art(int x, int y, const char *const *r, int n, int c) {
 static void ring(int cx, int cy, int r, int c) {
   for (int a = 0; a < 64; a++) { double t = a * 3.14159265 / 32; gfx_px(cx + (int)lround(r * cos(t)), cy + (int)lround(r * sin(t)), c); }
 }
+static void ring_(int cx, int cy, int r) { for (int a = 0; a < 64; a++) { double t = a * 3.14159265 / 32; gfx_px(cx + (int)lround(r * cos(t)), cy + (int)lround(r * sin(t)), 2); } }
 static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
   static const char *PL[] = { "..#..", "..#..", "#####", "..#..", "..#.." };
   static const char *TM[] = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" };
@@ -259,6 +265,26 @@ static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
       gfx_line(x + 3, y + 14, x + 19, y + 3, 2); gfx_line(x + 3, y + 13, x + 19, y + 2, 2);
       gfx_line(x + 20, y + 1, x + 13, y + 2, 2); gfx_line(x + 20, y + 1, x + 18, y + 8, 2); gfx_line(x + 13, y + 2, x + 18, y + 8, 2); gfx_fill(x + 17, y + 2, 2, 3, 2); break;
     case APP_RATIO: gfx_rect(x + 1, y + 4, 8, 8, 2); gfx_fill(x + 11, y + 5, 2, 2, 2); gfx_fill(x + 11, y + 9, 2, 2, 2); gfx_rect(x + 15, y + 4, 8, 8, 2); gfx_fill(x + 17, y + 6, 4, 4, 1); break;
+    case APP_NUM: gfx_text(S, x + 1, y, "17 mod", 2); gfx_text(S, x + 1, y + 9, "5=2", 2); gfx_text(S, x + 15, y + 9, "gcd", 2); gfx_hline(x + 1, x + 22, y + 8, 1); break;
+    case APP_SCI: gfx_hline(x, x + 3, y + 8, 2); { static const int Z[8][2] = { {3,8},{5,3},{8,13},{11,3},{14,13},{17,3},{19,8},{23,8} }; for (int i = 0; i < 7; i++) gfx_line(x + Z[i][0], y + Z[i][1], x + Z[i + 1][0], y + Z[i + 1][1], 2); }
+      gfx_hline(x + 4, x + 20, y + 15, 1); break;
+    case APP_TST: { int prev = -1; for (int i = 0; i < 23; i++) { double u2 = (i - 11) / 4.2; int h = (int)lround(13 * exp(-u2 * u2 / 2)); int yy = y + 14 - h; gfx_px(x + 1 + i, yy, 2); if (prev >= 0) gfx_vline(x + 1 + i, prev, yy, 2); prev = yy;
+        if (i >= 18) gfx_vline(x + 1 + i, yy, y + 14, 2); } gfx_hline(x, x + 23, y + 15, 2); break; }
+    case APP_CAL: gfx_text(&jy_fontL, x + 1, y + 1, "\xe2\x88\xab", 2); gfx_text(S, x + 9, y, "b", 2); gfx_text(S, x + 9, y + 10, "a", 2); gfx_text(S, x + 15, y + 5, "dx", 2); break;
+    case APP_GRAPH: gfx_vline(x + 2, y, y + 15, 2); gfx_hline(x, x + 23, y + 8, 2); { int py2 = -1; for (int i = 3; i < 24; i++) { int yy = y + 8 - (int)lround(6 * sin((i - 3) * 0.55)); gfx_px(x + i, yy, 2); if (py2 >= 0) gfx_vline(x + i, py2, yy, 2); py2 = yy; } } break;
+    case APP_G3D: gfx_line(x + 2, y + 4, x + 13, y + 1, 2); gfx_line(x + 13, y + 1, x + 21, y + 5, 2); gfx_line(x + 21, y + 5, x + 10, y + 9, 2); gfx_line(x + 10, y + 9, x + 2, y + 4, 2);
+      gfx_line(x + 2, y + 4, x + 2, y + 11, 2); gfx_line(x + 10, y + 9, x + 10, y + 15, 2); gfx_line(x + 21, y + 5, x + 21, y + 11, 2); gfx_line(x + 2, y + 11, x + 10, y + 15, 2); gfx_line(x + 10, y + 15, x + 21, y + 11, 2); break;
+    case APP_LIN: gfx_vline(x + 2, y, y + 15, 2); gfx_hline(x + 2, x + 4, y, 2); gfx_hline(x + 2, x + 4, y + 15, 2); gfx_vline(x + 21, y, y + 15, 2); gfx_hline(x + 19, x + 21, y, 2); gfx_hline(x + 19, x + 21, y + 15, 2);
+      gfx_text(S, x + 5, y + 1, "1 0", 2); gfx_text(S, x + 5, y + 8, "0 1", 2); gfx_text(S, x + 17, y + 8, "\xe2\x81\xbb", 1); break;
+    case APP_FRACT: { /* mini Mandelbrot */ for (int j = 0; j < 16; j++) for (int i = 0; i < 24; i++) { double cr = -2.1 + i * 0.125, ci = -1.0 + j * 0.125, a = 0, b = 0; int k = 0; for (; k < 14 && a * a + b * b < 4; k++) { double t2 = a * a - b * b + cr; b = 2 * a * b + ci; a = t2; } if (k == 14) gfx_px(x + i, y + j, 2); else if (k > 4 && (k & 1)) gfx_px(x + i, y + j, 1); } break; }
+    case APP_WOND: { /* golden spiral */ gfx_rect(x + 1, y + 1, 22, 14, 2); gfx_vline(x + 9, y + 1, y + 14, 2); gfx_hline(x + 9, x + 22, y + 9, 2); gfx_vline(x + 17, y + 9, y + 14, 2);
+      for (int a2 = 0; a2 < 40; a2++) { double t2 = a2 * 0.16; double r2 = 1 + 1.1 * exp(0.3 * t2); int px2 = x + 9 + (int)lround(r2 * 0.5 * cos(t2 + 3.1)), py2 = y + 9 + (int)lround(r2 * 0.5 * sin(t2 + 3.1)); if (px2 > x && px2 < x + 23 && py2 > y && py2 < y + 15) gfx_px(px2, py2, 2); } break; }
+    case APP_COSM: gfx_fill(x + 2, y + 1, 20, 14, 2); gfx_fill(x + 7, y + 4, 8, 8, 0); gfx_fill(x + 8, y + 3, 6, 10, 0); gfx_fill(x + 8, y + 4, 6, 8, 2); gfx_hline(x + 2, x + 21, y + 8, 0); gfx_px(x + 4, y + 3, 0); gfx_px(x + 19, y + 12, 0); gfx_px(x + 18, y + 3, 0); break;
+    case APP_AST: ring_(x + 9, y + 9, 5); gfx_fill(x + 7, y + 7, 5, 5, 2); gfx_hline(x + 1, x + 22, y + 13, 1); gfx_px(x + 19, y + 3, 2); gfx_px(x + 3, y + 4, 2); gfx_px(x + 21, y + 9, 2); gfx_line(x + 15, y + 6, x + 22, y + 1, 2); break;
+    case APP_SKY: gfx_hline(x, x + 23, y + 14, 2); gfx_px(x + 5, y + 4, 2); gfx_px(x + 6, y + 4, 2); gfx_px(x + 6, y + 3, 2); gfx_px(x + 6, y + 5, 2); gfx_px(x + 12, y + 8, 2); gfx_px(x + 18, y + 3, 2); gfx_px(x + 17, y + 3, 2); gfx_px(x + 18, y + 2, 2); gfx_px(x + 18, y + 4, 2); gfx_line(x + 6, y + 4, x + 12, y + 8, 1); gfx_line(x + 12, y + 8, x + 18, y + 3, 1); gfx_px(x + 9, y + 11, 2); gfx_px(x + 21, y + 10, 2); break;
+    case APP_SYS: gfx_rect(x + 3, y + 3, 18, 11, 2); gfx_fill(x + 9, y + 14, 6, 1, 2); gfx_hline(x + 6, x + 17, y + 15, 2); gfx_fill(x + 5, y + 5, 8, 7, 1); gfx_hline(x + 7, x + 12, y + 8, 2); gfx_px(x + 17, y + 7, 2); gfx_px(x + 17, y + 10, 2); break;
+    case APP_PROG: gfx_text(S, x + 1, y, "FOR", 2); gfx_text(S, x + 5, y + 8, "A=A+1", 2); gfx_text(S, x + 1, y + 16 - 7, "", 2); gfx_hline(x + 2, x + 22, y + 15, 1); gfx_vline(x + 1, y + 1, y + 14, 1); break;
+    case APP_DAT: { int py3 = -1; for (int i = 0; i < 23; i++) { int yy = y + 8 - (int)lround(5 * sin(i * 0.9) + 2 * sin(i * 2.7)); gfx_px(x + 1 + i, yy, 2); if (py3 >= 0) gfx_vline(x + 1 + i, py3, yy, 2); py3 = yy; } gfx_hline(x, x + 23, y + 15, 1); break; }
     case APP_MBOX: gfx_rect(x + 1, y + 1, 12, 12, 2); gfx_rect(x + 2, y + 2, 10, 10, 1);
       gfx_fill(x + 4, y + 4, 2, 2, 2); gfx_fill(x + 7, y + 7, 2, 2, 2); gfx_fill(x + 9, y + 3, 2, 2, 2); gfx_fill(x + 3, y + 9, 2, 2, 2);
       ring(x + 18, y + 10, 5, 2); ring(x + 18, y + 10, 3, 1); gfx_fill(x + 17, y + 9, 2, 2, 2); break;
@@ -276,7 +302,7 @@ static void home_draw(void) {
   if (top > 0) gfx_tri(JY_LCD_W - 8, 10, 0, 3, 2); if (top < 3) gfx_tri(JY_LCD_W - 8, 58, 1, 3, 2);
 }
 void ui_goto_home(void) { g_screen = SC_HOME; md = 0; g_overlay = OV_NONE; g_cs = NULL; }
-void ui_launch(int app) { g_app = app; g_screen = SC_APP; g_cs = NULL; g_overlay = OV_NONE; md = 0; APPS[app]->enter(); }
+void ui_launch(int app) { if (g_exam && app >= APP_NUM && app != APP_SYS) { ui_message("Exam mode", "App is locked"); return; } g_app = app; g_screen = SC_APP; g_cs = NULL; g_overlay = OV_NONE; md = 0; g_xtick = NULL; g_xtitle = NULL; APPS[app]->enter(); }
 
 /* ------------------------------------------------ menu drawing & keys */
 void ui_menu_draw(void) {
@@ -353,12 +379,12 @@ static int menu_action(int id) {
 }
 /* ------------------------------------------------ rendering */
 void ui_render(void) {
-  gfx_clear();
+  gfx_clear(); g_xtitle = NULL; g_fullscreen = 0;
   if (g_screen == SC_HOME && g_overlay != OV_MENU && g_overlay != OV_GETSTARTED && g_overlay != OV_QR && g_overlay != OV_ERROR) home_draw();
   else if (g_screen == SC_APP && g_overlay != OV_MENU && g_overlay != OV_GETSTARTED && g_overlay != OV_QR) APPS[g_app]->draw();
   switch (g_overlay) {
     case OV_MENU: if (md) ui_menu_draw(); break;
-    case OV_ERROR: { gfx_fill(0, 8, JY_LCD_W, 56, 0); gfx_text(&jy_fontL, 4, 9, jy_err_name[err_code], 2); gfx_text(&jy_fontM, 4, 28, "[\xe2\x97\x80][\xe2\x96\xb6]:Goto", 2); gfx_text(&jy_fontM, 4, 40, "[AC]:Cancel", 2); break; }
+    case OV_ERROR: { gfx_fill(0, 8, JY_LCD_W, 56, 0); gfx_text(&jy_fontL, 4, 9, jy_err_name[err_code], 2); gfx_text(&jy_fontM, 4, 28, "[\xe2\x97\x80][\xe2\x96\xb6]:Goto", 2); gfx_text(&jy_fontM, 4, 40, "[AC]:Cancel", 2); if (g_egg) gfx_text(&jy_fontS, 4, 55, g_egg, 2); break; }
     case OV_CONTRAST: { gfx_fill(0, 8, JY_LCD_W, 56, 0); for (int i = 0; i < 5; i++) { gfx_rect(40 + i * 22, 20, 22, 14, 2); if (i < M.st.contrast / 2 + 1) gfx_fill(41 + i * 22, 21, 20, 12, i < 3 ? 1 : 2); }
       gfx_text(&jy_fontL, 4, 8, "Contrast", 2); gfx_text(&jy_fontL, 4, 44, "Light", 2); gfx_text(&jy_fontL, 130, 44, "Dark", 2); gfx_text(&jy_fontM, 4, 54, "[\xe2\x97\x80]", 2); gfx_text(&jy_fontM, 168, 54, "[\xe2\x96\xb6]", 2); break; }
     case OV_GETSTARTED: { extern uint8_t QR_MOD[61][61]; extern int QR_SIZE; extern int qr_encode(const uint8_t *, int, int);
@@ -435,6 +461,7 @@ void jy_init(void) { static bool first = true; if (first) { mem_reset_all(); fir
 void jy_key(int key) { ui_key(key); ui_render(); }
 void jy_tick(uint32_t ms) {
   blink_ms += ms; g_idle_ms += ms;
+  if (g_xtick && g_screen == SC_APP && g_powered) { g_xtick(ms); ui_render(); g_dirty = true; }
   if (blink_ms >= 500) { blink_ms = 0; g_blink = !g_blink; if (g_powered && (g_overlay == OV_NONE || g_overlay == OV_INPUT)) { ui_render(); g_dirty = true; } }
   uint32_t lim = M.st.auto_off ? 3600000u : 600000u; if (g_powered && g_idle_ms > lim) g_powered = false;
 }

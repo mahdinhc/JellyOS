@@ -38,10 +38,36 @@ e=x10^x, a=Ans, v=STO(variables), m=FORMAT, x=x, `~`=(-), d=deg-min-sec. `jelly-
 | Ratio | a:b=X:d and a:b=c:X |
 | Math Box | Dice Roll / Coin Toss (1-3 dice or coins), Attempts 1-250, Same Result Off/#1-#3 (repeatable), result as List or Relative Freq (Sum/Difference for 2 dice) |
 
+## Extra apps (from the ideas archive)
+Games, chemistry and biology ideas were left out on purpose. Everything below is a working feature, not a picture.
+
+| App | What it does |
+|---|---|
+| Number | GCD/LCM, primality + factorisation + next/previous prime, power mod, modular inverse, Euler phi, divisor count/sum |
+| Science | kinetic/potential energy, free fall, projectile, Ohm, pendulum, wave, series/parallel resistors, resistor colour code, RC, voltage divider, loan, compound interest |
+| Tests | t-test (1 and 2 sample), chi-square fit, confidence interval, t and chi-square distributions, inverse t |
+| Calculus | limit, derivative, integral, Taylor series, ODE y'=f(x,y) (RK4), gradient, div/curl of F=(f,g), polynomial multiply and factor; uses the f(x)/g(x) definitions |
+| Graph | f(x) and g(x) plot with trace, pan, zoom, root, intersect, minimum, maximum, dy/dx, integral between two points |
+| Graph 3D | z=f(x,y) with hidden lines, trace, tangent plane, contour view, slice, max/min, volume, gradient; parametric curve and surface, vector field, implicit surface f(x,y,z)=0 |
+| Lin Algebra | matrices up to 6x6: determinant, inverse, rank, RREF, eigenvalues and eigenvectors, LU, QR, A+B, A-B, AxB; 3-index tensor (contract, permute, outer product) |
+| Fractals / Wonders / Cosmos | 58 full-screen scenes (Life, Mandelbrot, Lorenz, Pascal, golden spiral, planets, galaxies, nebulae, ...). UP/DOWN browse, TOOLS jumps to a scene, EXE redraws |
+| Astro | moon phase for a date, light travel time, Kepler orbit, escape velocity |
+| Sky Map | bright stars above the horizon for latitude, longitude, date and UT hour (alt-az panorama, LEFT/RIGHT turn) |
+| System | stopwatch with laps, battery, power (auto sleep, backlight), save, USB (back up / restore / numpad), exam mode (locks the extra apps; code 1234 unlocks), memory info, credits |
+| Program | 3 programs of up to 20 statements: A=expr, FOR/NEXT, IF..GOTO, GOTO, PRINT, INPUT, END over variables A-F, x, y, z |
+| Data | 8-sample DFT, natural cubic spline through four points |
+
+The scenes in `src/scenes.c` are generated from the ideas archive by `tools/genscenes.py`. Calculator-style apps share one form+results engine in `src/xapp.c`.
+Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message under the result.
+
 ## Known gaps / honest caveats
 * Not implemented: low-battery screen and solar indicator (no hardware to read), QR codes split over several symbols (n/m), the manual's 23-digit internal
   precision (values are doubles, about 15-16 digits), Distribution "Time Out" (its loops always terminate here). "Time Out" is raised by
   integration that fails to converge; "Not Defined" by undefined f(x)/g(x) and undimensioned matrices/vectors.
+* From the ideas archive, not done: symbolic derivative (only the numeric one), "lower memory use", the "unlock" egg (it belongs to the skipped games).
+* Programs, exam mode and the extra apps keep their data in RAM only; they are not part of the persistent memory image.
+* Graph, Graph 3D and Astro evaluate in radians; Calculus follows the calculator's angle unit.
+* Hardware hooks (`jy_host_battery`, `jy_host_flush`, `jy_host_usb`, `jy_host_backlight` in `include/jelly.h`) may be left NULL; the System app then reports "unknown" / "not connected".
 * Equation: Complex Roots On/Off (TOOLS), quadratic Min/Max coordinates and cubic local extrema are implemented from the manual text.
 * Spreadsheet follows the manual's 1,700-byte memory model (constants 14 bytes, formulas length+15) and has Available Memory.
 * I implemented from my reading of the manual, not from a physical device or the official firmware; I skimmed some chapters

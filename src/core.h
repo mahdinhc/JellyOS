@@ -155,7 +155,7 @@ const char *jy_stat_name(int idx);
 /* ===================== UI ===================== */
 enum { SC_HOME, SC_APP };
 enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX,
-       APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX, APP_COUNT };
+       APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX, APP_NUM, APP_SCI, APP_TST, APP_CAL, APP_GRAPH, APP_G3D, APP_LIN, APP_FRACT, APP_WOND, APP_COSM, APP_AST, APP_SKY, APP_SYS, APP_PROG, APP_DAT, APP_COUNT };
 extern const char *const APP_NAME[];
 
 typedef struct menuitem { const char *label; int id; const struct menuitem *sub; int nsub; } menuitem;
@@ -219,7 +219,12 @@ typedef struct {
 extern const appvt *APPS[APP_COUNT];
 extern int  g_menu_cb;
 extern const appvt app_calc, app_stat, app_dist, app_sheet, app_table, app_eq, app_ineq, app_cplx,
-                    app_base, app_mat, app_vec, app_ratio, app_mbox;
+                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_fract, app_wond, app_cosm, app_ast, app_sky, app_sys, app_prog, app_dat;
+extern const char *g_egg;                  /* Easter-egg hint shown under a result */
+extern int g_fullscreen, g_exam;                    /* scene apps hide the status bar */
+double xfev(const tok *t, int n, double x, double y, double z);   /* evaluate tokens with x,y,z set, in radians */
+extern const char *g_xtitle;               /* title shown right-aligned in the status bar by extra apps */
+extern void (*g_xtick)(uint32_t ms);       /* optional per-tick hook for stopwatch / animations */
 
 /* menu result routing */
 void ui_open_settings(void);
