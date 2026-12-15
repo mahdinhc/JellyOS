@@ -106,3 +106,17 @@ Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message 
     src/layout.c      natural display     src/editor.c   token editor         src/ui.c       shell, menus, settings
     src/app_*.c       the apps          src/astro_art.c Astronomy pictures         src/qr.c       QR encoder           emu/           X11 + headless emulator
     tests/            unit tests, fuzzer, bench, key-script gallery (golden hashes)
+
+## Calculator face
+
+Calculate and Complex show a live anime face: large on an empty screen, small beside your work, moved or hidden if text needs the space.
+Exam mode turns it off.
+
+- 48 moods. The reaction depends on what you calculated (integral, derivative, sum, trig, log, root, factorial, nPr/nCr, fraction, power, complex)
+  and on the result (zero, negative, huge, tiny, famous numbers, errors). The original 24 moods are the everyday ones; the newer 24 are rare
+  (about 1 in 10, `NEW_ONE_IN` in `src/avatar.c`).
+- 25 math animations (`src/mscenes.c`), including 5 for pi, 3 for e, 3 for the golden ratio, 3 for surds and one for Euler's identity.
+  Repeating a result steps to the next variant; an unchanged screen also advances every 7 s.
+- Sleeps after 20 s. TOOLS > Avatar on/off in Calculate turns it off (until restart).
+- While visible it redraws about 20 times a second (about 6 asleep), which costs battery on real hardware.
+- `src/face.c` is standalone (needs only `gfx_px` and libm): `face_init`, `face_set`, `face_tick`, `face_draw`.

@@ -1,5 +1,6 @@
 /* JellyOS UI shell: status bar, HOME screen, menus, SETTINGS, CATALOG, FORMAT, variables, errors. */
 #include "core.h"
+#include "avatar.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -387,12 +388,12 @@ static int menu_action(int id) {
 }
 /* ------------------------------------------------ rendering */
 void ui_render(void) {
-  gfx_clear(); g_xtitle = NULL; g_fullscreen = 0;
+  gfx_clear(); g_xtitle = NULL; g_fullscreen = 0; avatar_hide(g_overlay == OV_ERROR);
   if (g_screen == SC_HOME && g_overlay != OV_MENU && g_overlay != OV_GETSTARTED && g_overlay != OV_QR && g_overlay != OV_ERROR) home_draw();
   else if (g_screen == SC_APP && g_overlay != OV_MENU && g_overlay != OV_GETSTARTED && g_overlay != OV_QR) APPS[g_app]->draw();
   switch (g_overlay) {
     case OV_MENU: if (md) ui_menu_draw(); break;
-    case OV_ERROR: { gfx_fill(0, 8, JY_LCD_W, 56, 0); gfx_text(&jy_fontL, 4, 9, jy_err_name[err_code], 2); gfx_text(&jy_fontM, 4, 28, "[\xe2\x97\x80][\xe2\x96\xb6]:Goto", 2); gfx_text(&jy_fontM, 4, 40, "[AC]:Cancel", 2); if (g_egg) gfx_text(&jy_fontS, 4, 55, g_egg, 2); break; }
+    case OV_ERROR: { gfx_fill(0, 8, JY_LCD_W, 56, 0); gfx_text(&jy_fontL, 4, 9, jy_err_name[err_code], 2); gfx_text(&jy_fontM, 4, 28, "[\xe2\x97\x80][\xe2\x96\xb6]:Goto", 2); gfx_text(&jy_fontM, 4, 40, "[AC]:Cancel", 2); if (g_screen == SC_APP && g_app == APP_CALC) avatar_error(err_code); if (g_egg) gfx_text(&jy_fontS, 4, 55, g_egg, 2); break; }
     case OV_CONTRAST: { gfx_fill(0, 8, JY_LCD_W, 56, 0); for (int i = 0; i < 5; i++) { gfx_rect(40 + i * 22, 20, 22, 14, 2); if (i < M.st.contrast / 2 + 1) gfx_fill(41 + i * 22, 21, 20, 12, i < 3 ? 1 : 2); }
       gfx_text(&jy_fontL, 4, 8, "Contrast", 2); gfx_text(&jy_fontL, 4, 44, "Light", 2); gfx_text(&jy_fontL, 130, 44, "Dark", 2); gfx_text(&jy_fontM, 4, 54, "[\xe2\x97\x80]", 2); gfx_text(&jy_fontM, 168, 54, "[\xe2\x96\xb6]", 2); break; }
     case OV_GETSTARTED: { extern uint8_t QR_MOD[61][61]; extern int QR_SIZE; extern int qr_encode(const uint8_t *, int, int);
@@ -469,6 +470,7 @@ void jy_init(void) { static bool first = true; if (first) { mem_reset_all(); fir
 void jy_key(int key) { ui_key(key); ui_render(); }
 void jy_tick(uint32_t ms) {
   blink_ms += ms; g_idle_ms += ms;
+  if (g_powered && avatar_tick(ms) && (g_overlay == OV_NONE || g_overlay == OV_ERROR) && !(g_xtick && g_screen == SC_APP)) { ui_render(); g_dirty = true; }
   if (g_xtick && g_screen == SC_APP && g_powered) { g_xtick(ms); ui_render(); g_dirty = true; }
   if (blink_ms >= 500) { blink_ms = 0; g_blink = !g_blink; if (g_powered && (g_overlay == OV_NONE || g_overlay == OV_INPUT)) { ui_render(); g_dirty = true; } }
   uint32_t lim = M.st.auto_off ? 3600000u : 600000u; if (g_powered && g_idle_ms > lim) g_powered = false;

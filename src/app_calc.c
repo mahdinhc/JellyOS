@@ -1,8 +1,9 @@
 /* Calculate, Complex and Base-N apps (all built on the shared calcscr). */
 #include "core.h"
+#include "avatar.h"
 #include <stdio.h>
 
-enum { A_UNDO = 0x44000, A_DEFF, A_DEFG, A_INSF, A_INSG, A_BASE = 0x45000 };
+enum { A_UNDO = 0x44000, A_DEFF, A_DEFG, A_INSF, A_INSG, A_BASE = 0x45000, A_FACE = 0x46000 };
 static calcscr CS;
 static int def_which;
 
@@ -11,13 +12,14 @@ static void def_cb(const tok *t, int n) {
 }
 static void calc_enter(void) { cs_init(&CS, 0); g_cs = &CS; }
 static void calc_key(int k) { g_cs = &CS; cs_key(&CS, k); }
-static void calc_draw(void) { cs_draw(&CS); }
-static const menuitem CALC_TOOLS[] = { { "Undo", A_UNDO, 0, 0 }, { "Define f(x)", A_DEFF, 0, 0 }, { "Define g(x)", A_DEFG, 0, 0 }, { "f(x)", A_INSF, 0, 0 }, { "g(x)", A_INSG, 0, 0 } };
-static void calc_tools(void) { g_cs = &CS; ui_open_tools(CALC_TOOLS, 5); }
+static void calc_draw(void) { cs_draw(&CS); avatar_calc(&CS); }
+static const menuitem CALC_TOOLS[] = { { "Undo", A_UNDO, 0, 0 }, { "Define f(x)", A_DEFF, 0, 0 }, { "Define g(x)", A_DEFG, 0, 0 }, { "f(x)", A_INSF, 0, 0 }, { "g(x)", A_INSG, 0, 0 }, { "Avatar on/off", A_FACE, 0, 0 } };
+static void calc_tools(void) { g_cs = &CS; ui_open_tools(CALC_TOOLS, 6); }
 static void calc_catalog(void) { g_cs = &CS; ui_open_catalog(&CS, NULL, 0); }
 static int calc_menu(int id) {
   g_cs = &CS;
   switch (id) {
+    case A_FACE: avatar_toggle(); return 0;
     case A_UNDO: if (CS.hasundo) { editor t = CS.ed; CS.ed = CS.undo; CS.undo = t; CS.shown = 0; } return 0;
     case A_DEFF: def_which = 0; ui_input("Define f(x) =", M.fx, M.fxn, def_cb, 0); return 1;
     case A_DEFG: def_which = 1; ui_input("Define g(x) =", M.gx, M.gxn, def_cb, 0); return 1;
@@ -32,7 +34,7 @@ const appvt app_calc = { calc_enter, calc_key, calc_draw, calc_menu, calc_tools,
 static calcscr CX;
 static void cx_enter(void) { cs_init(&CX, CF_COMPLEX); g_cs = &CX; }
 static void cx_key(int k) { g_cs = &CX; if (g_alpha == 0 && k == JK_VARX && 0) return; cs_key(&CX, k); }
-static void cx_draw(void) { cs_draw(&CX); }
+static void cx_draw(void) { cs_draw(&CX); avatar_calc(&CX); }
 static const menuitem CX_CAT[] = {
   { "Arg(", 0x10000 | (TK_FUNC0 + FN_ARG), 0, 0 }, { "Conjg(", 0x10000 | (TK_FUNC0 + FN_CONJ), 0, 0 }, { "ReP(", 0x10000 | (TK_FUNC0 + FN_REP), 0, 0 }, { "ImP(", 0x10000 | (TK_FUNC0 + FN_IMP), 0, 0 }, { "i", 0x10000 | TK_I, 0, 0 }, { "\xe2\x88\xa0", 0x10000 | TK_ANGLE, 0, 0 } };
 static void cx_catalog(void) { g_cs = &CX; ui_open_catalog(&CX, CX_CAT, 6); }
