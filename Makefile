@@ -23,9 +23,10 @@ jelly-emu.exe: libjelly.a emu/emu_win32.c emu/emu_ui.c emu/emu_win32.res
 	$(CC) $(CFLAGS) -mwindows -o $@ emu/emu_win32.c emu/emu_ui.c emu/emu_win32.res libjelly.a -lgdi32 -luser32 -lcomctl32 -lm
 test: tests/test_core.c $(CORE)
 	$(CC) -O1 -g $(CFLAGS) -o test_core tests/test_core.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c -lm && ./test_core
+	$(CC) -O1 -g $(CFLAGS) -o test_browse tests/test_browse.c $(CORE) -lm && ./test_browse
 clean:
 	rm -f bench fuzz
-	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core bench fuzz
+	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core test_browse bench fuzz
 
 # ---- extra targets ----
 gallery: jelly-shot
@@ -37,5 +38,10 @@ fuzz: tests/fuzz.c $(CORE)
 	$(CC) -g -O1 -fsanitize=address,undefined -std=gnu11 -o fuzz tests/fuzz.c $(CORE) -lm && ./fuzz 200000 1
 golden: gallery
 	cd gallery && sha256sum *.png > ../tests/golden.sha256
-check: test gallery
+# build.bat (Windows, no make) must list the same source files as CORE above
+bat-check:
+	@a=$$(echo "$(CORE)" | tr ' ' '\n' | sort | tr '\n' ' '); b=$$(grep '^set CORE=' build.bat | sed 's/^set CORE=//; s/\\/\//g' | tr -d '\r' | tr ' ' '\n' | sort | tr '\n' ' '); \
+	if [ "$$a" = "$$b" ]; then echo "build.bat source list matches the Makefile"; else echo "build.bat CORE differs from the Makefile CORE"; exit 1; fi
+
+check: test gallery bat-check
 	cd gallery && sha256sum -c ../tests/golden.sha256 --quiet && echo "gallery matches golden hashes"

@@ -5,6 +5,6 @@
 typedef const char *(*br_name)(int i);
 /* Draws rows under the status bar; *top keeps the scroll position. */
 void br_draw(br_name name, int n, int sel, int *top);
-/* Handles UP/DOWN and the 1-9 shortcuts. Returns 1 when an item should be opened. */
+/* UP/DOWN move; a digit jumps to that row (two digits for rows 10 and up). Returns 1 when an item should be opened. */
 int br_key(int key, int n, int *sel);
 #endif

@@ -1,5 +1,6 @@
 /* Astronomy: the one place for sky, space and astronomy tools.
-   Categories -> objects -> picture. OK shows facts (or opens inputs for a calculator), UP/DOWN browse, BACK goes up. */
+   Categories -> objects -> picture. In a list: UP/DOWN move, OK or a number opens, BACK goes up.
+   In a picture or spacecraft: arrows turn the scene, + - zoom, EXE shows the details, 0 pauses, BACK returns to the list. */
 #include "astro.h"
 #include "browse.h"
 #include <stdio.h>
@@ -102,7 +103,7 @@ static const cat CATS[] = { CAT("Sky & Moon", SKY), CAT("Solar System", SOL), CA
 /* ---- state ---- */
 enum { S_CATS, S_ITEMS, S_VIEW, S_FACTS, S_FORM, S_RESULT };
 static int st, ci, oi, ctop, otop, mass = 60, facing = 180, hint_ms;
-static double spin = .6, anim, moon_jd = 2461390.0; static int paused;   /* 2026-12-15 12:00 UT */
+static double spin = .6, anim, moon_jd = 2461390.0, cyaw, cpitch, czoom = 1; static int paused;   /* camera: turn and zoom */   /* 2026-12-15 12:00 UT */
 static form F; static resview RV;
 static const obj *cur(void) { return &CATS[ci].o[oi]; }
 
@@ -216,7 +217,7 @@ static void sky_draw(void) {
 
 /* ---- drawing ---- */
 static void titlebar(const char *name) {
-  char r[16]; snprintf(r, sizeof r, "%d/%d", oi + 1, CATS[ci].n);
+  char r[24]; if (fabs(czoom - 1) > .01) snprintf(r, sizeof r, "x%.1f  %d/%d", czoom, oi + 1, CATS[ci].n); else snprintf(r, sizeof r, "%d/%d", oi + 1, CATS[ci].n);
   gfx_fill(0, 0, 192, 9, 0); gfx_text(&jy_fontS, 2, 1, name, 2); gfx_text_r(&jy_fontS, 190, 1, r, 2); gfx_invert(0, 0, 192, 9);
 }
 static void chip(const char *s) {
@@ -243,11 +244,11 @@ static void moon_view(void) {
   snprintf(b, sizeof b, "%d-%02d-%02d", y, m, d); gfx_text(&jy_fontS, 68, 13, b, 0);
   gfx_text(&jy_fontS, 68, 25, N[phase], 0);
   snprintf(b, sizeof b, "Lit %.0f%%  Age %.1f d", (1 - cos(2 * M_PI * age / P)) * 50, age); gfx_text(&jy_fontS, 68, 37, b, 0);
-  gfx_text(&jy_fontS, 68, 49, "\xe2\x97\x80\xe2\x96\xb6 day  OK date", 0);
+  gfx_text(&jy_fontS, 68, 49, "\xe2\x97\x80\xe2\x96\xb6 day \xe2\x96\xb2\xe2\x96\xbc week EXE date", 0);
 }
 static void weight_view(void) {
   static const struct { const char *n; double g; } W[] = { {"Earth",9.81},{"Moon",1.62},{"Mercury",3.70},{"Venus",8.87},{"Mars",3.72},{"Jupiter",24.79},{"Saturn",10.44},{"Pluto",0.62} };
-  char b[32]; snprintf(b, sizeof b, "Mass %d kg  (\xe2\x97\x80 \xe2\x96\xb6)", mass); gfx_text(&jy_fontS, 3, 11, b, 2);
+  char b[32]; snprintf(b, sizeof b, "Mass %d kg  (\xe2\x97\x80\xe2\x96\xb6 \xe2\x96\xb2\xe2\x96\xbc)", mass); gfx_text(&jy_fontS, 3, 11, b, 2);
   for (int i = 0; i < LEN(W); i++) {
     int x = i < 4 ? 3 : 99, y = 23 + (i % 4) * 10;
     gfx_text(&jy_fontS, x, y, W[i].n, 2); snprintf(b, sizeof b, "%.0f N", mass * W[i].g); gfx_text_r(&jy_fontS, x + 88, y, b, 2);
@@ -257,14 +258,21 @@ static void view(void) {
   const obj *o = cur();
   g_fullscreen = 1; gfx_clear(); art_time(anim);
   if (st == S_FACTS) facts(o);
-  else if (o->kind == K_PIC) o->art(o->arg);
-  else if (o->kind == K_CRAFT) art_craft(o->arg, spin);
-  else if (o->kind == K_SIZES) art_sizes();
+  else if (o->kind == K_PIC) {
+    int globe = o->art == art_planet && art_is_globe(o->arg), hr = o->art == art_deep && o->arg == AD_HR;     /* balls turn natively, flat scenes are tilted */
+    art_view(globe ? cyaw : 0, globe ? cpitch : 0); art_defer(!globe && !hr); o->art(o->arg);
+    if (!globe && !hr) art_post(cyaw, cpitch, czoom, 1); else art_post(0, 0, czoom, 0);
+  }
+  else if (o->kind == K_CRAFT) { art_view(0, cpitch); art_craft(o->arg, spin); art_post(0, 0, czoom, 0); }
+  else if (o->kind == K_SIZES) { art_sizes(); art_post(0, 0, czoom, 0); }
   else if (o->kind == K_MOON) moon_view();
   else if (o->kind == K_WEIGHT) weight_view();
   else if (o->kind == K_SKY) { sky_setup(); sky_draw(); }
   titlebar(o->name);
-  if (st == S_VIEW) { if (o->kind == K_PIC) chip(paused ? "OK: facts  0: play" : "OK: facts  0: pause"); else if (o->kind == K_CRAFT) chip("\xe2\x97\x80\xe2\x96\xb6 turn  OK: facts  0: pause"); }
+  if (st == S_VIEW && (o->kind == K_PIC || o->kind == K_CRAFT || o->kind == K_SIZES)) {
+    if (hint_ms > 2000) chip("\xe2\x97\x80\xe2\x96\xb6\xe2\x96\xb2\xe2\x96\xbc turn   +/- zoom");
+    else chip(o->kind == K_SIZES ? "+/- zoom   BACK: list" : paused ? "EXE: details   0: play   BACK: list" : "EXE: details   0: pause   BACK: list");
+  }
 }
 static const char *cat_name(int i) { return CATS[i].name; }
 static const char *obj_name(int i) { return CATS[ci].o[i].name; }
@@ -281,7 +289,7 @@ static void draw(void) {
 /* ---- keys ---- */
 static void open_obj(void) {
   const obj *o = cur();
-  hint_ms = 2000;
+  hint_ms = 4200; cyaw = cpitch = 0; czoom = 1;
   if (o->kind == K_CALC || o->kind == K_SKY) open_form(); else st = S_VIEW;
 }
 static void form_done(void) {
@@ -308,24 +316,25 @@ static void key(int k) {
       if (form_key(&F, k) == 1) form_done();
       break;
     case S_RESULT: if (!rv_key(&RV, k) && (up || k == JK_OK || k == JK_EXE)) st = S_FORM; break;
-    default: {
+    default: {                                    /* S_VIEW and S_FACTS */
       const obj *o = cur();
-      if (up) { st = o->kind == K_SKY ? S_FORM : S_ITEMS; break; }
-      if (k == JK_UP || k == JK_DOWN) { oi = (oi + (k == JK_UP ? CATS[ci].n - 1 : 1)) % CATS[ci].n; open_obj(); break; }
-      if (k == JK_0 && (o->kind == K_PIC || o->kind == K_CRAFT)) { paused = !paused; break; }
-      if (k == JK_LEFT || k == JK_RIGHT) {
-        int d = k == JK_RIGHT ? 1 : -1;
-        if (o->kind == K_CRAFT) spin += .3 * d;
-        else if (o->kind == K_SKY) facing = (facing + 360 + 15 * d) % 360;
-        else if (o->kind == K_MOON) moon_jd += d;
-        else if (o->kind == K_WEIGHT) { mass += 5 * d; if (mass < 5) mass = 5; if (mass > 300) mass = 300; }
-        else { oi = (oi + d + CATS[ci].n) % CATS[ci].n; open_obj(); }
+      if (up) { st = st == S_FACTS ? S_VIEW : o->kind == K_SKY ? S_FORM : S_ITEMS; break; }
+      if (st == S_FACTS) { if (k == JK_OK || k == JK_EXE) st = S_VIEW; break; }
+      int cam = o->kind == K_PIC || o->kind == K_CRAFT, dx = (k == JK_RIGHT) - (k == JK_LEFT), dy = (k == JK_DOWN) - (k == JK_UP);
+      if (k == JK_0 && cam) { paused = !paused; break; }
+      if ((k == JK_ADD || k == JK_SUB) && (cam || o->kind == K_SIZES)) { czoom *= k == JK_ADD ? 1.25 : .8; if (czoom > 4) czoom = 4; if (czoom < .5) czoom = .5; if (fabs(czoom - 1) < .03) czoom = 1; break; }
+      if (dx || dy) {
+        if (o->kind == K_CRAFT) { spin += .3 * dx; cpitch += .12 * dy; if (cpitch > .7) cpitch = .7; if (cpitch < -.7) cpitch = -.7; }
+        else if (o->kind == K_PIC) { cyaw += .25 * dx; cpitch += .2 * dy; if (cpitch > 1.3) cpitch = 1.3; if (cpitch < -1.3) cpitch = -1.3; }
+        else if (o->kind == K_SKY) facing = (facing + 360 + 15 * dx) % 360;
+        else if (o->kind == K_MOON) moon_jd += dx - 7 * dy;                              /* right: next day, up: next week */
+        else if (o->kind == K_WEIGHT) { mass += 5 * dx - 25 * dy; if (mass < 5) mass = 5; if (mass > 300) mass = 300; }
         break;
       }
       if (k == JK_OK || k == JK_EXE) {
         if (o->kind == K_MOON) open_form();
         else if (o->kind == K_SKY) st = S_FORM;
-        else if (o->kind == K_PIC || o->kind == K_CRAFT) st = st == S_FACTS ? S_VIEW : S_FACTS;
+        else if (cam) st = S_FACTS;
       }
     }
   }

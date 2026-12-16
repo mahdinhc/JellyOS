@@ -9,8 +9,30 @@ void art_time(double t) { AT = t; }
 static int rnd(int n) { seed = seed * 1103515245 + 12345; return (int)((seed >> 16) % (unsigned)n); }
 static void dot(double x, double y) { if (x >= 0 && x < 192 && y >= 0 && y < 64) gfx_px((int)lround(x), (int)lround(y), 0); }
 static void line(double a, double b, double c, double d) { gfx_line((int)lround(a), (int)lround(b), (int)lround(c), (int)lround(d), 0); }
-static void label(int x, int y, const char *s) { gfx_text(&jy_fontS, x, y, s, 0); }
-static void dark(int stars) { gfx_fill(0, 0, 192, 64, 2); seed = 7; for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
+/* ---- camera: the app sets yaw/pitch/zoom; globes and craft turn for real, flat scenes are tilted and rotated afterwards ---- */
+static double VYAW, VPITCH; static int bgc = 2, defer, nlb; static struct { int x, y; char s[24]; } LB[24];
+void art_view(double yaw, double pitch) { VYAW = yaw; VPITCH = pitch; }
+void art_defer(int on) { defer = on; nlb = 0; }
+static void label(int x, int y, const char *s) {
+  if (defer && nlb < 24) { LB[nlb].x = x; LB[nlb].y = y; snprintf(LB[nlb].s, sizeof LB[nlb].s, "%s", s); nlb++; return; }
+  gfx_text(&jy_fontS, x, y, s, 0);
+}
+int art_is_globe(int w) { return w <= AP_PLUTO && w != AP_BELT; }
+/* zoom about the middle of the picture; with affine, also turn the flat scene (yaw) and tilt it away from us (pitch) */
+void art_post(double yaw, double pitch, double zoom, int affine) {
+  static unsigned char src[192 * 64]; if (zoom < .2) zoom = .2;
+  double cp = affine ? cos(pitch) : 1, cy = affine ? cos(yaw) : 1, sy = affine ? sin(yaw) : 0; if (cp < .2) cp = .2;
+  memcpy(src, FB, sizeof src);
+  for (int y = 9; y < 64; y++) for (int x = 0; x < 192; x++) {
+    double dx = (x + .5 - 96) / zoom, dy = (y + .5 - 36) / zoom / cp, sx = 96 + cy * dx + sy * dy, ty = 36 - sy * dx + cy * dy; int ix = (int)floor(sx), iy = (int)floor(ty);
+    FB[y * 192 + x] = ix < 0 || ix > 191 || iy < 9 || iy > 63 ? bgc : src[iy * 192 + ix]; }
+  if (affine) for (int i = 0; i < nlb; i++) {                      /* text follows its anchor but is never rotated */
+    int w = gfx_text_w(&jy_fontS, LB[i].s); double ax = LB[i].x + w / 2.0 - 96, ay = LB[i].y + 3 - 36;
+    double px = 96 + (cy * ax - sy * ay) * zoom, py = 36 + (sy * ax + cy * ay) * cp * zoom; gfx_text(&jy_fontS, (int)(px - w / 2.0), (int)(py - 3), LB[i].s, 0); }
+  else if (nlb) for (int i = 0; i < nlb; i++) gfx_text(&jy_fontS, LB[i].x, LB[i].y, LB[i].s, 0);
+  nlb = 0; defer = 0;
+}
+static void dark(int stars) { bgc = 2; gfx_fill(0, 0, 192, 64, 2); seed = 7; for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
 static void lit(int x, int y, double v) {
   static const int BY[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
   if (x < 0 || x > 191 || y < 0 || y > 63) return;
@@ -77,10 +99,10 @@ static double albedo(int body, double qx, double qy, double qz, double nz) {
 }
 /* a lit, spinning ball. tilt: axis roll on screen; spin: rotation angle; (lx,ly,lz) light direction */
 static void globe(int cx, int cy, int r, int body, double tilt, double spin, double lx, double ly, double lz) {
-  double ct = cos(tilt), st = sin(tilt), cs = cos(spin), ss = sin(spin), n = sqrt(lx * lx + ly * ly + lz * lz); lx /= n; ly /= n; lz /= n;
+  double ct = cos(tilt), st = sin(tilt), cs = cos(spin + VYAW), ss = sin(spin + VYAW), cpv = cos(VPITCH), spv = sin(VPITCH), n = sqrt(lx * lx + ly * ly + lz * lz); lx /= n; ly /= n; lz /= n;
   for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
     double nx = (double)x / r, ny = (double)y / r, q = 1 - nx * nx - ny * ny; if (q < 0) continue;
-    double nz = sqrt(q), px = nx * ct + ny * st, py = -nx * st + ny * ct, qx = px * cs + nz * ss, qz = -px * ss + nz * cs;
+    double nz = sqrt(q), px = nx * ct + ny * st, py0 = -nx * st + ny * ct, py = py0 * cpv - nz * spv, nz2 = py0 * spv + nz * cpv, qx = px * cs + nz2 * ss, qz = -px * ss + nz2 * cs;
     double v = nx * lx + ny * ly + nz * lz; if (v < 0) v = 0;
     double a = albedo(body, qx, py, qz, nz), b = body == G_SUN ? a : pow(a * (.16 + 1.0 * v), .68) * 1.05;
     if (body == G_EARTH && nz < .22 && v > .05) b += .3 * (1 - nz / .22);                    /* thin atmosphere */
@@ -113,7 +135,7 @@ static void spiral(double cx, double cy, double R, double flat, double rot, int 
 }
 
 /* ---- Solar System ---- */
-static void ball_at(double x, double y, int r, int body, double spin) { globe((int)lround(x), (int)lround(y), r, body, .2, spin, -.62, -.1, .78); }
+static void ball_at(double x, double y, int r, int body, double spin) { double sy = VYAW, sp = VPITCH; VYAW = VPITCH = 0; globe((int)lround(x), (int)lround(y), r, body, .2, spin, -.62, -.1, .78); VYAW = sy; VPITCH = sp; }
 void art_planet(int which) {
   double t = AT;
   dark(which == AP_MAP ? 25 : 40);
@@ -143,9 +165,9 @@ void art_planet(int which) {
       for (int i = 0; i < 70; i++) { double h = hr(i), p = u * 1.2 - h * .3; if (p < 0 || p > 1) continue; double ang = -1.0 + (hr(i + 99) - .5) * .5; dot(110 + 4 * (p * 30) * cos(ang) * .35 + (h - .5) * 4, 20 - p * 14 + 14 * p * p); } } break;
     case AP_EUROPA: globe(96, 37, 22, G_EUROPA, .15, t * .8, -.55, -.1, .75); break;
     case AP_GANYMEDE: globe(96, 37, 23, G_GANY, .15, t * .6, -.55, -.1, .75); break;
-    case AP_SATURN: { double k = .2 + .09 * sin(t * .35), rot = -.42;                               /* rings open and close as it nods */
-      ring3(96, 37, 52, 52 * k, rot, 0, 900); ring3(96, 37, 45, 45 * k, rot, 0, 800); globe(96, 37, 19, G_SATURN, -.42, t * 2.4, -.6, -.1, .7);
-      ring3(96, 37, 52, 52 * k, rot, 1, 900); ring3(96, 37, 48, 48 * k, rot, 1, 700); ring3(96, 37, 45, 45 * k, rot, 1, 800); } break;
+    case AP_SATURN: { double el = .21 + .09 * sin(t * .35) + VPITCH, k = fabs(sin(el)), rot = -.42; int nf = el >= 0;     /* rings open and close as it nods */
+      ring3(96, 37, 52, 52 * k, rot, !nf, 900); ring3(96, 37, 45, 45 * k, rot, !nf, 800); globe(96, 37, 19, G_SATURN, -.42, t * 2.4, -.6, -.1, .7);
+      ring3(96, 37, 52, 52 * k, rot, nf, 900); ring3(96, 37, 48, 48 * k, rot, nf, 700); ring3(96, 37, 45, 45 * k, rot, nf, 800); } break;
     case AP_TITAN: globe(96, 37, 20, G_TITAN, .1, t * .7, -.55, -.1, .75); oval(96, 37, 23, 23, 0, 90); oval(96, 37, 26 + sin(t * 1.5), 26 + sin(t * 1.5), 0, 50); break;
     case AP_URANUS: { double w = .1 * sin(t * .5); ring3(96, 37, 8 + w * 8, 27, 0, 0, 500); globe(96, 37, 20, G_URANUS, 1.71, t * 1.5, -.6, -.1, .75); ring3(96, 37, 8 + w * 8, 27, 0, 1, 500); } break;
     case AP_NEPTUNE: globe(96, 37, 23, G_NEPTUNE, .5, t * 1.8, -.6, -.1, .7); break;
@@ -185,7 +207,7 @@ static double smooth(double u) { return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2
 void art_deep(int which) {
   double t = AT;
   if (which == AD_HR) {                          /* star diagram: brightness against temperature, with the Sun's life as a moving dot */
-    gfx_clear(); seed = 9; gfx_vline(12, 10, 54, 2); gfx_hline(12, 188, 54, 2);
+    bgc = 0; gfx_clear(); seed = 9; gfx_vline(12, 10, 54, 2); gfx_hline(12, 188, 54, 2);
     for (int i = 0; i < 170; i++) { double u = rnd(100) / 100.0; int x = rnd(9), y = rnd(7); gfx_px((int)(22 + u * 150 + x - 4), (int)(14 + u * 36 + y - 3), 2); }
     for (int i = 0; i < 40; i++) { int x = rnd(30), y = rnd(10); gfx_px(130 + x, 18 + y, 2); }
     for (int i = 0; i < 25; i++) { int x = rnd(30), y = rnd(7); gfx_px(40 + x, 43 + y, 2); }
@@ -312,7 +334,7 @@ void art_constellation(int ci) {
   if (!strcmp(c->bright,"Alioth")) best = 4;
   int w = gfx_text_w(&jy_fontS, c->bright), lx = lround(X[best])+6; if (lx+w > 190) lx = lround(X[best])-6-w;
   int ly = lround(Y[best])-3; if (ly > 56) ly = 56; if (ly < 10) ly = 10;
-  gfx_text(&jy_fontS, lx, ly, c->bright, 0);
+  label(lx, ly, c->bright);
 }
 
 /* ---- spacecraft as shaded 3D models ---- */
@@ -381,7 +403,7 @@ void art_craft(int k, double spin) {
     static struct { double x[4], y[4], z, light; int kind; } S[600]; static int ord[600];
   dark(30);
   model(k); if (!nf) return;
-  double tl = .34 + .12 * sin(AT * .6), ctl = cos(tl), stl = sin(tl);                       /* a gentle nod while it turns */
+  double tl = .34 + .12 * sin(AT * .6) + VPITCH, ctl = cos(tl), stl = sin(tl);                       /* a gentle nod while it turns */
   double ex = 0, lo = 999, hi = -999, cs = cos(k == AC_ROCKET ? spin : spin - .45), sn = sin(k == AC_ROCKET ? spin : spin - .45);
   for (int i = 0; i < nf; i++) { double q[4][3]; S[i].z = 0; S[i].kind = F[i].kind; ord[i] = i;
     for (int j = 0; j < 4; j++) { double *p = F[i].p[j], x = p[0]*cs + p[2]*sn, z = -p[0]*sn + p[2]*cs;

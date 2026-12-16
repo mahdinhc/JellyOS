@@ -121,6 +121,15 @@ Exam mode turns it off.
 - While visible it redraws about 20 times a second (about 6 asleep), which costs battery on real hardware.
 - `src/face.c` is standalone (needs only `gfx_px` and libm): `face_init`, `face_set`, `face_tick`, `face_draw`.
 
+## Astronomy controls
+
+- **Lists:** UP/DOWN move, OK or EXE opens, a number jumps to that row (rows 1-9 with one digit; with more rows, two digits such as `1` then `3`).
+  Every row now shows its number. Example: Astronomy > Galaxies > Andromeda.
+- **Pictures and spacecraft:** arrow keys rotate the scene like a 3D graph (planets turn and tip, flat scenes such as galaxies and orbits
+  rotate and tilt, spacecraft turn and tilt), `+` / `-` zoom, EXE shows the details, `0` pauses, BACK steps details > picture > list > categories.
+  The arrows no longer jump to the next object: to change object, press BACK, pick another, and open it.
+- Moon phase: LEFT/RIGHT change the day, UP/DOWN the week, EXE the date. Your weight: LEFT/RIGHT change the mass by 5 kg, UP/DOWN by 25 kg.
+
 ## Animated astronomy
 
 Astronomy pictures now move. Press `0` to pause or play.
@@ -134,3 +143,13 @@ Astronomy pictures now move. Press `0` to pause or play.
   the supernova shell expands, the Ring and Crab Nebulae pulse, the quasar jets stream, and the star diagram follows the Sun's life.
 - **Spacecraft:** all six models turn on their own and nod gently. LEFT/RIGHT still turns them by hand.
 - Code: `art_time()` in `src/astro_art.c` sets the animation clock; `globe()` draws the spinning planets.
+
+## Windows emulator
+
+Build with `build.bat` (needs MinGW `gcc` and `windres` on the PATH) or `make` under MinGW. `build.bat` lists the same source files as the Makefile;
+`make check` fails if the two ever differ (`make bat-check`).
+
+- **View menu (or right-click):** Calculator (full), Screen only 2x, Screen only 3x, Cycle mode, Center window. The window resizes around its centre and stays on screen.
+- **Shortcuts:** Ctrl+1 / Ctrl+2 / Ctrl+3 switch mode, F9 cycles, Ctrl+L centres, F12 or Ctrl+H shows the shortcut list (Help menu too).
+- **Keyboard:** Home = HOME, `S` / `A` = SHIFT / ALPHA, and shifted functions have letters: `R` cbrt, `Q` x cubed, `!` factorial, `P` pi, `E` e,
+  `,` comma, `|` abs, `y` / `z` ALPHA y and z. Button tooltips show them.
