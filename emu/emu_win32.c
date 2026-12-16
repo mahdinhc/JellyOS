@@ -14,9 +14,9 @@
 
 #include "emu.h"
 
-#define LCD_SCALE   2
-#define LCD_W       (JY_LCD_W * LCD_SCALE)
-#define LCD_H       (JY_LCD_H * LCD_SCALE)
+#define MAX_LCD_SCALE 3
+#define LCD_MAX_W     (JY_LCD_W * MAX_LCD_SCALE)
+#define LCD_MAX_H     (JY_LCD_H * MAX_LCD_SCALE)
 
 #define WIN_CW      300
 #define WIN_CH      460
@@ -24,6 +24,22 @@
 #define ID_PAINTBOX 2000
 #define TIMER_ID    1
 #define TIMER_MS    50
+
+enum {
+  MODE_CALC = 0,
+  MODE_LCD2,
+  MODE_LCD3,
+  MODE_COUNT
+};
+
+enum {
+  IDM_MODE_CALC = 3001,
+  IDM_MODE_LCD2,
+  IDM_MODE_LCD3,
+  IDM_MODE_CYCLE,
+  IDM_CENTER_WIN,
+  IDM_HELP_KEYS
+};
 
 typedef struct {
   int key;
@@ -37,12 +53,16 @@ typedef struct {
 static HWND g_hwnd_main;
 static HWND g_hwnd_paintbox;
 static HWND g_hwnd_tip;
+static HMENU g_hmenu_view;
+static HWND g_calc_ctrls[80];
+static int g_num_calc_ctrls;
+static int g_win_mode = MODE_CALC;
 static HFONT g_font_ui;
 static HFONT g_font_top;
 static HFONT g_font_brand;
 static HFONT g_font_sub;
 static WinKey g_keys[JK_COUNT];
-static uint32_t g_lcd_buf[LCD_W * LCD_H];
+static uint32_t g_lcd_buf[LCD_MAX_W * LCD_MAX_H];
 
 static int g_queue[512], g_qh, g_qt;
 static DWORD g_last_queue_ms;
@@ -101,6 +121,11 @@ static void trigger_key(int k) {
   }
 }
 
+static void trigger_combo(int mod_key, int key) {
+  trigger_key(mod_key);
+  trigger_key(key);
+}
+
 static int map_vkey(WPARAM vk) {
   switch (vk) {
     case VK_RETURN: return JK_EXE;
@@ -111,6 +136,7 @@ static int map_vkey(WPARAM vk) {
     case VK_DOWN:   return JK_DOWN;
     case VK_LEFT:   return JK_LEFT;
     case VK_RIGHT:  return JK_RIGHT;
+    case VK_HOME:   return JK_HOME;
     case VK_SPACE:  return JK_OK;
     case VK_TAB:    return JK_ALPHA;
     case VK_F1:     return JK_SHIFT;
@@ -125,34 +151,47 @@ static int map_vkey(WPARAM vk) {
   }
 }
 
-static int map_char(wchar_t ch) {
+static bool handle_char(wchar_t ch) {
   switch (ch) {
-    case L's': return JK_SIN;
-    case L'c': return JK_COS;
-    case L't': return JK_TAN;
-    case L'r': return JK_SQRT;
-    case L'f': return JK_FRAC;
-    case L'q': return JK_SQR;
-    case L'^': case L'p': return JK_POW;
-    case L'l': return JK_LOG;
-    case L'n': return JK_LN;
-    case L'v': return JK_STO;
-    case L'e': return JK_EXP10;
-    case L'a': return JK_ANS;
-    case L'i': return JK_INV;
-    case L'g': return JK_ENG;
-    case L'm': return JK_FORMAT;
-    case L'_': case L'~': return JK_NEG;
-    case L'd': return JK_DMS;
-    case L'b': return JK_BACK;
-    case L'h': return JK_HOME;
-    case L'S': return JK_SHIFT;
-    case L'A': return JK_ALPHA;
-    case L'o': return JK_OK;
-    case L',': return JK_SHIFT;
+    case L's': trigger_key(JK_SIN);    return true;
+    case L'c': trigger_key(JK_COS);    return true;
+    case L't': trigger_key(JK_TAN);    return true;
+    case L'r': trigger_key(JK_SQRT);   return true;
+    case L'f': trigger_key(JK_FRAC);   return true;
+    case L'q': trigger_key(JK_SQR);    return true;
+    case L'^':
+    case L'p': trigger_key(JK_POW);    return true;
+    case L'l': trigger_key(JK_LOG);    return true;
+    case L'n': trigger_key(JK_LN);     return true;
+    case L'v': trigger_key(JK_STO);    return true;
+    case L'e': trigger_key(JK_EXP10);  return true;
+    case L'a': trigger_key(JK_ANS);    return true;
+    case L'i': trigger_key(JK_INV);    return true;
+    case L'g': trigger_key(JK_ENG);    return true;
+    case L'm': trigger_key(JK_FORMAT); return true;
+    case L'_':
+    case L'~': trigger_key(JK_NEG);    return true;
+    case L'd': trigger_key(JK_DMS);    return true;
+    case L'b': trigger_key(JK_BACK);   return true;
+    case L'h': trigger_key(JK_HOME);   return true;
+    case L'o': trigger_key(JK_OK);     return true;
+    case L'S': trigger_key(JK_SHIFT);  return true;
+    case L'A': trigger_key(JK_ALPHA);  return true;
+    case L',': trigger_combo(JK_SHIFT, JK_RPAR);  return true;
+    case L'!': trigger_combo(JK_SHIFT, JK_INV);   return true;
+    case L'|': trigger_combo(JK_SHIFT, JK_LPAR);  return true;
+    case L'P': trigger_combo(JK_SHIFT, JK_EXP10); return true;
+    case L'E': trigger_combo(JK_SHIFT, JK_ANS);   return true;
+    case L'R': trigger_combo(JK_SHIFT, JK_SQRT);  return true;
+    case L'Q': trigger_combo(JK_SHIFT, JK_SQR);   return true;
+    case L'y': trigger_combo(JK_ALPHA, JK_RPAR);  return true;
+    case L'z': trigger_combo(JK_ALPHA, JK_LPAR);  return true;
     default:
-      if (ch > 0 && ch < 128) return emu_key_by_char((int)ch);
-      return JK_NONE;
+      if (ch > 0 && ch < 128) {
+        int k = emu_key_by_char((int)ch);
+        if (k != JK_NONE) { trigger_key(k); return true; }
+      }
+      return false;
   }
 }
 
@@ -166,13 +205,16 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     case WM_PAINT: {
       PAINTSTRUCT ps;
       HDC hdc = BeginPaint(hwnd, &ps);
-      emu_draw_lcd_only(g_lcd_buf, LCD_SCALE);
+      int sc = (g_win_mode == MODE_LCD3) ? 3 : 2;
+      int lw = JY_LCD_W * sc;
+      int lh = JY_LCD_H * sc;
+      emu_draw_lcd_only(g_lcd_buf, sc);
 
       BITMAPINFO bmi;
       ZeroMemory(&bmi, sizeof bmi);
       bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-      bmi.bmiHeader.biWidth = LCD_W;
-      bmi.bmiHeader.biHeight = -LCD_H; /* top-down 32-bit RGB */
+      bmi.bmiHeader.biWidth = lw;
+      bmi.bmiHeader.biHeight = -lh; /* top-down 32-bit RGB */
       bmi.bmiHeader.biPlanes = 1;
       bmi.bmiHeader.biBitCount = 32;
       bmi.bmiHeader.biCompression = BI_RGB;
@@ -184,7 +226,7 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
       StretchDIBits(
         hdc,
         0, 0, rc.right - rc.left, rc.bottom - rc.top,
-        0, 0, LCD_W, LCD_H,
+        0, 0, lw, lh,
         g_lcd_buf, &bmi, DIB_RGB_COLORS, SRCCOPY
       );
       EndPaint(hwnd, &ps);
@@ -192,6 +234,12 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     }
   }
   return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+static void track_calc_ctrl(HWND h) {
+  if (h && g_num_calc_ctrls < (int)(sizeof g_calc_ctrls / sizeof g_calc_ctrls[0])) {
+    g_calc_ctrls[g_num_calc_ctrls++] = h;
+  }
 }
 
 static void add_button(HWND parent, const WinKey *wk) {
@@ -204,6 +252,7 @@ static void add_button(HWND parent, const WinKey *wk) {
     GetModuleHandleW(NULL), NULL
   );
   SendMessageW(btn, WM_SETFONT, (WPARAM)g_font_ui, TRUE);
+  track_calc_ctrl(btn);
 
   if (wk->tip && g_hwnd_tip) {
     TOOLINFOW ti;
@@ -237,10 +286,12 @@ static void build_controls(HWND hwnd) {
   HWND lbl_brand = CreateWindowExW(0, L"STATIC", L"JellyOS",
     WS_CHILD | WS_VISIBLE | SS_LEFT, 8, 4, 60, 14, hwnd, NULL, hInst, NULL);
   SendMessageW(lbl_brand, WM_SETFONT, (WPARAM)g_font_brand, TRUE);
+  track_calc_ctrl(lbl_brand);
 
   HWND lbl_sub = CreateWindowExW(0, L"STATIC", L"SCIENTIFIC",
     WS_CHILD | WS_VISIBLE | SS_RIGHT, 140, 5, 152, 14, hwnd, NULL, hInst, NULL);
   SendMessageW(lbl_sub, WM_SETFONT, (WPARAM)g_font_sub, TRUE);
+  track_calc_ctrl(lbl_sub);
 
   /* PaintBox for LCD display (252x84 inner = 3:1 aspect ratio) */
   int cxEdge = GetSystemMetrics(SM_CXEDGE);
@@ -265,9 +316,9 @@ static void build_controls(HWND hwnd) {
 
   /* Header row (6 buttons across 284px: 6*44 + 5*4 = 284) */
   const WinKey hdr[] = {
-    { JK_SHIFT,    L"SHF",  NULL,   NULL, L"SHIFT (F1)",            8 + 0 * 48, 112, 44, 22 },
-    { JK_ALPHA,    L"ALP",  NULL,   NULL, L"ALPHA (F2 / Tab)",      8 + 1 * 48, 112, 44, 22 },
-    { JK_HOME,     L"HOME", L"QR",  NULL, L"HOME | SHIFT: QR (F3)", 8 + 2 * 48, 112, 44, 22 },
+    { JK_SHIFT,    L"SHF",  NULL,   NULL, L"SHIFT (F1 / S)",               8 + 0 * 48, 112, 44, 22 },
+    { JK_ALPHA,    L"ALP",  NULL,   NULL, L"ALPHA (F2 / Tab / A)",         8 + 1 * 48, 112, 44, 22 },
+    { JK_HOME,     L"HOME", L"QR",  NULL, L"HOME | SHIFT: QR (F3 / Home / h)", 8 + 2 * 48, 112, 44, 22 },
     { JK_CATALOG,  L"CAT",  NULL,   NULL, L"CATALOG (F4)",          8 + 3 * 48, 112, 44, 22 },
     { JK_TOOLS,    L"TOOL", NULL,   NULL, L"TOOLS (F5)",            8 + 4 * 48, 112, 44, 22 },
     { JK_SETTINGS, L"SET",  NULL,   NULL, L"SETTINGS (F6)",         8 + 5 * 48, 112, 44, 22 },
@@ -289,19 +340,19 @@ static void build_controls(HWND hwnd) {
   /* Scientific function rows (3 rows x 5 across 282px: 5*54 + 4*3 = 282) */
   const struct { int key; const wchar_t *lab, *sh, *al, *tip; } fn[] = {
     { JK_FRAC, L"\x25AA/\x25AA",       L"a b/c",           NULL, L"SHIFT: Mixed fraction | (f)" },
-    { JK_SQRT, L"\x221A\x25AA",        L"\x00B3\x221A",    NULL, L"SHIFT: \x00B3\x221A | (r)" },
-    { JK_SQR,  L"x\x00B2",             L"x\x00B3",         NULL, L"SHIFT: x\x00B3 | (q)" },
+    { JK_SQRT, L"\x221A\x25AA",        L"\x00B3\x221A",    NULL, L"SHIFT: \x00B3\x221A (R) | (r)" },
+    { JK_SQR,  L"x\x00B2",             L"x\x00B3",         NULL, L"SHIFT: x\x00B3 (Q) | (q)" },
     { JK_POW,  L"x^\x25AA",            L"\x25AA\x221A",    NULL, L"SHIFT: \x25AA\x221A | (^ or p)" },
     { JK_LOG,  L"log",                 L"10^x",            NULL, L"SHIFT: 10^x | (l)" },
     { JK_LN,   L"ln",                  L"e^x",             NULL, L"SHIFT: e^x | (n)" },
     { JK_NEG,  L"(-)",                 L"\x2220",          L"A", L"SHIFT: \x2220 | ALPHA: A | (~ or _)" },
     { JK_DMS,  L"\x00B0\x2032\x2033",  NULL,               L"B", L"ALPHA: B | (d)" },
-    { JK_INV,  L"x\x207B\x00B9",       L"x!",              L"C", L"SHIFT: x! | ALPHA: C | (i)" },
+    { JK_INV,  L"x\x207B\x00B9",       L"x!",              L"C", L"SHIFT: x! (!) | ALPHA: C | (i)" },
     { JK_SIN,  L"sin",                 L"sin\x207B\x00B9", L"D", L"SHIFT: sin\x207B\x00B9 | ALPHA: D | (s)" },
     { JK_COS,  L"cos",                 L"cos\x207B\x00B9", L"E", L"SHIFT: cos\x207B\x00B9 | ALPHA: E | (c)" },
     { JK_TAN,  L"tan",                 L"tan\x207B\x00B9", L"F", L"SHIFT: tan\x207B\x00B9 | ALPHA: F | (t)" },
-    { JK_LPAR, L"(",                   L"|\x25AA|",        L"z", L"SHIFT: |\x25AA| | ALPHA: z" },
-    { JK_RPAR, L")",                   L",",               L"y", L"SHIFT: , | ALPHA: y" },
+    { JK_LPAR, L"(",                   L"|\x25AA|",        L"z", L"SHIFT: |\x25AA| (|) | ALPHA: z (z)" },
+    { JK_RPAR, L")",                   L",",               L"y", L"SHIFT: , (,) | ALPHA: y (y)" },
     { JK_VARX, L"x",                   NULL,               NULL, L"Variable x" },
   };
   for (int i = 0; i < 15; i++) {
@@ -336,8 +387,8 @@ static void build_controls(HWND hwnd) {
     { JK_SUB,   L"-",          NULL,      NULL, NULL },
     { JK_0,     L"0",          NULL,      NULL, NULL },
     { JK_DOT,   L".",          L"Ran#",   NULL, L"SHIFT: Ran#" },
-    { JK_EXP10, L"10^x",       L"\x03C0", NULL, L"\x00D7" L"10^x | SHIFT: \x03C0 | (e)" },
-    { JK_ANS,   L"Ans",        L"e",      NULL, L"SHIFT: e | (a)" },
+    { JK_EXP10, L"10^x",       L"\x03C0", NULL, L"\x00D7" L"10^x | SHIFT: \x03C0 (P) | (e)" },
+    { JK_ANS,   L"Ans",        L"e",      NULL, L"SHIFT: e (E) | (a)" },
     { JK_EXE,   L"EXE",        L"\x2248", NULL, L"SHIFT: \x2248 | (Enter / =)" },
   };
   for (int i = 0; i < 20; i++) {
@@ -388,6 +439,142 @@ static LRESULT draw_button_labels(LPNMCUSTOMDRAW nmcd) {
   return CDRF_DODEFAULT;
 }
 
+static void get_work_area(HWND hwnd, RECT *wa) {
+  HMONITOR mon = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) : NULL;
+  if (mon) {
+    MONITORINFO mi;
+    mi.cbSize = sizeof mi;
+    if (GetMonitorInfoW(mon, &mi)) { *wa = mi.rcWork; return; }
+  }
+  SystemParametersInfoW(SPI_GETWORKAREA, 0, wa, 0);
+}
+
+static void center_window(HWND hwnd) {
+  RECT rc, wa;
+  GetWindowRect(hwnd, &rc);
+  get_work_area(hwnd, &wa);
+  int w = rc.right - rc.left;
+  int h = rc.bottom - rc.top;
+  int x = wa.left + ((wa.right - wa.left) - w) / 2;
+  int y = wa.top + ((wa.bottom - wa.top) - h) / 2;
+  if (x < wa.left) x = wa.left;
+  if (y < wa.top) y = wa.top;
+  SetWindowPos(hwnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static void apply_window_mode(HWND hwnd, int mode, bool center) {
+  if (mode < 0 || mode >= MODE_COUNT) mode = MODE_CALC;
+  g_win_mode = mode;
+
+  int show_cmd = (mode == MODE_CALC) ? SW_SHOW : SW_HIDE;
+  for (int i = 0; i < g_num_calc_ctrls; i++) {
+    ShowWindow(g_calc_ctrls[i], show_cmd);
+  }
+
+  int cxEdge = GetSystemMetrics(SM_CXEDGE);
+  int cyEdge = GetSystemMetrics(SM_CYEDGE);
+  int cw, ch, pb_x, pb_y, pb_w, pb_h;
+
+  if (mode == MODE_CALC) {
+    cw = WIN_CW;
+    ch = WIN_CH;
+    pb_w = 252 + 2 * cxEdge;
+    pb_h = 84 + 2 * cyEdge;
+    pb_x = (cw - pb_w) / 2;
+    pb_y = 20;
+  } else {
+    int sc = (mode == MODE_LCD3) ? 3 : 2;
+    int pad = (mode == MODE_LCD3) ? 8 : 6;
+    pb_w = JY_LCD_W * sc + 2 * cxEdge;
+    pb_h = JY_LCD_H * sc + 2 * cyEdge;
+    pb_x = pad;
+    pb_y = pad;
+    cw = pb_w + 2 * pad;
+    ch = pb_h + 2 * pad;
+  }
+
+  if (g_hwnd_paintbox) {
+    MoveWindow(g_hwnd_paintbox, pb_x, pb_y, pb_w, pb_h, TRUE);
+    InvalidateRect(g_hwnd_paintbox, NULL, FALSE);
+  }
+
+  DWORD style = (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE);
+  RECT rc = { 0, 0, cw, ch };
+  AdjustWindowRectEx(&rc, style, GetMenu(hwnd) != NULL, 0);
+  int nw = rc.right - rc.left;
+  int nh = rc.bottom - rc.top;
+
+  RECT cur, wa;
+  GetWindowRect(hwnd, &cur);
+  get_work_area(hwnd, &wa);
+
+  int nx, ny;
+  if (center) {
+    nx = wa.left + ((wa.right - wa.left) - nw) / 2;
+    ny = wa.top + ((wa.bottom - wa.top) - nh) / 2;
+  } else {
+    int cx = (cur.left + cur.right) / 2;
+    int cy = (cur.top + cur.bottom) / 2;
+    nx = cx - nw / 2;
+    ny = cy - nh / 2;
+  }
+  if (nx + nw > wa.right) nx = wa.right - nw;
+  if (ny + nh > wa.bottom) ny = wa.bottom - nh;
+  if (nx < wa.left) nx = wa.left;
+  if (ny < wa.top) ny = wa.top;
+
+  SetWindowPos(hwnd, NULL, nx, ny, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE);
+  if (g_hmenu_view) {
+    CheckMenuRadioItem(g_hmenu_view, IDM_MODE_CALC, IDM_MODE_LCD3, IDM_MODE_CALC + mode, MF_BYCOMMAND);
+  }
+  InvalidateRect(hwnd, NULL, TRUE);
+}
+
+static void show_shortcuts(HWND hwnd) {
+  const wchar_t *msg =
+    L"Window & View:\n"
+    L"  Ctrl+1 / Ctrl+2 / Ctrl+3 : Full Calc / Screen 2x / Screen 3x\n"
+    L"  F9 : Cycle Window Mode\n"
+    L"  Ctrl+L : Center Window\n"
+    L"  F12 / Ctrl+H : This Help\n\n"
+    L"Navigation & System:\n"
+    L"  Arrows / Space : D-Pad / OK\n"
+    L"  Enter or = : EXE\n"
+    L"  Backspace : DEL   |   Esc or Delete : AC\n"
+    L"  Home or h : HOME  |   b : BACK\n"
+    L"  F1..F8 : SHIFT, ALPHA, HOME, CATALOG, TOOLS, SETTINGS, BACK, ON\n"
+    L"  Tab : ALPHA       |   S / A : SHIFT / ALPHA\n\n"
+    L"Math & Scientific:\n"
+    L"  0-9, ., +, -, *, /, (, ), ^ : Standard input\n"
+    L"  s / c / t : sin / cos / tan\n"
+    L"  r / R : sqrt / cbrt   |   q / Q : x\x00B2 / x\x00B3\n"
+    L"  f : fraction          |   p : power (x^)\n"
+    L"  l / n : log / ln      |   i / ! : x\x207B\x00B9 / x!\n"
+    L"  e / P : \x00D7" L"10^x / \x03C0   |   a / E : Ans / e\n"
+    L"  ~ or _ : (-) negate   |   | : |x| abs   |   , : comma\n"
+    L"  x / y / z : variables |   v : STO   |   g : ENG   |   m : FORMAT";
+  MessageBoxW(hwnd, msg, L"JellyOS Keyboard Shortcuts", MB_OK | MB_ICONINFORMATION);
+}
+
+static HMENU create_app_menu(void) {
+  HMENU bar = CreateMenu();
+  g_hmenu_view = CreatePopupMenu();
+  AppendMenuW(g_hmenu_view, MF_STRING, IDM_MODE_CALC, L"&Calculator (Full)\tCtrl+1");
+  AppendMenuW(g_hmenu_view, MF_STRING, IDM_MODE_LCD2, L"Screen Only (&2x)\tCtrl+2");
+  AppendMenuW(g_hmenu_view, MF_STRING, IDM_MODE_LCD3, L"Screen Only (&3x)\tCtrl+3");
+  AppendMenuW(g_hmenu_view, MF_STRING, IDM_MODE_CYCLE, L"Cycle &Mode\tF9");
+  AppendMenuW(g_hmenu_view, MF_SEPARATOR, 0, NULL);
+  AppendMenuW(g_hmenu_view, MF_STRING, IDM_CENTER_WIN, L"Center &Window\tCtrl+L");
+  CheckMenuRadioItem(g_hmenu_view, IDM_MODE_CALC, IDM_MODE_LCD3, IDM_MODE_CALC, MF_BYCOMMAND);
+
+  HMENU help = CreatePopupMenu();
+  AppendMenuW(help, MF_STRING, IDM_HELP_KEYS, L"&Keyboard Shortcuts...\tF12");
+
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)g_hmenu_view, L"&View");
+  AppendMenuW(bar, MF_POPUP, (UINT_PTR)help, L"&Help");
+  return bar;
+}
+
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
   switch (msg) {
     case WM_CREATE:
@@ -403,18 +590,48 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
       break;
     }
 
-    case WM_COMMAND:
-      if (HIWORD(wParam) == BN_CLICKED) {
-        int id = LOWORD(wParam);
-        if (id >= ID_BTN_BASE && id < ID_BTN_BASE + JK_COUNT) {
-          trigger_key(id - ID_BTN_BASE);
-          SetFocus(hwnd);
-          return 0;
-        }
+    case WM_COMMAND: {
+      int id = LOWORD(wParam);
+      if (HIWORD(wParam) == BN_CLICKED && id >= ID_BTN_BASE && id < ID_BTN_BASE + JK_COUNT) {
+        trigger_key(id - ID_BTN_BASE);
+        SetFocus(hwnd);
+        return 0;
+      }
+      switch (id) {
+        case IDM_MODE_CALC:  apply_window_mode(hwnd, MODE_CALC, false); return 0;
+        case IDM_MODE_LCD2:  apply_window_mode(hwnd, MODE_LCD2, false); return 0;
+        case IDM_MODE_LCD3:  apply_window_mode(hwnd, MODE_LCD3, false); return 0;
+        case IDM_MODE_CYCLE: apply_window_mode(hwnd, (g_win_mode + 1) % MODE_COUNT, false); return 0;
+        case IDM_CENTER_WIN: center_window(hwnd); return 0;
+        case IDM_HELP_KEYS:  show_shortcuts(hwnd); return 0;
       }
       break;
+    }
+
+    case WM_CONTEXTMENU: {
+      POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+      if (pt.x == -1 && pt.y == -1) {
+        RECT rc;
+        GetWindowRect(hwnd, &rc);
+        pt.x = (rc.left + rc.right) / 2;
+        pt.y = (rc.top + rc.bottom) / 2;
+      }
+      TrackPopupMenu(g_hmenu_view, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, NULL);
+      return 0;
+    }
 
     case WM_KEYDOWN: {
+      bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+      if (ctrl) {
+        if (wParam == '1') { apply_window_mode(hwnd, MODE_CALC, false); return 0; }
+        if (wParam == '2') { apply_window_mode(hwnd, MODE_LCD2, false); return 0; }
+        if (wParam == '3') { apply_window_mode(hwnd, MODE_LCD3, false); return 0; }
+        if (wParam == 'L') { center_window(hwnd); return 0; }
+        if (wParam == 'H' || wParam == VK_OEM_2) { show_shortcuts(hwnd); return 0; }
+      }
+      if (wParam == VK_F9) { apply_window_mode(hwnd, (g_win_mode + 1) % MODE_COUNT, false); return 0; }
+      if (wParam == VK_F12) { show_shortcuts(hwnd); return 0; }
+
       int k = map_vkey(wParam);
       if (k) {
         trigger_key(k);
@@ -423,14 +640,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
       break;
     }
 
-    case WM_CHAR: {
-      int k = map_char((wchar_t)wParam);
-      if (k) {
-        trigger_key(k);
-        return 0;
-      }
+    case WM_CHAR:
+      if (handle_char((wchar_t)wParam)) return 0;
       break;
-    }
 
     case WM_TIMER:
       if (wParam == TIMER_ID) {
@@ -514,18 +726,20 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
   wc.lpszClassName = L"JellyEmuWindow";
   RegisterClassExW(&wc);
 
+  HMENU hMenu = create_app_menu();
   DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
   RECT rc = { 0, 0, WIN_CW, WIN_CH };
-  AdjustWindowRectEx(&rc, style, FALSE, 0);
+  AdjustWindowRectEx(&rc, style, TRUE, 0);
 
   g_hwnd_main = CreateWindowExW(
     0, L"JellyEmuWindow", L"JellyOS Calculator Emulator",
-    style, CW_USEDEFAULT, CW_USEDEFAULT,
+    style, 0, 0,
     rc.right - rc.left, rc.bottom - rc.top,
-    NULL, NULL, hInst, NULL
+    NULL, hMenu, hInst, NULL
   );
   if (!g_hwnd_main) return 1;
 
+  center_window(g_hwnd_main);
   ShowWindow(g_hwnd_main, nCmdShow);
   UpdateWindow(g_hwnd_main);
   SetFocus(g_hwnd_main);
