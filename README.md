@@ -120,3 +120,17 @@ Exam mode turns it off.
 - Sleeps after 20 s. TOOLS > Avatar on/off in Calculate turns it off (until restart).
 - While visible it redraws about 20 times a second (about 6 asleep), which costs battery on real hardware.
 - `src/face.c` is standalone (needs only `gfx_px` and libm): `face_init`, `face_set`, `face_tick`, `face_draw`.
+
+## Animated astronomy
+
+Astronomy pictures now move. Press `0` to pause or play.
+
+- **Planets and moons:** Sun, Mercury, Venus, Earth, Mars, Jupiter, Io, Europa, Ganymede, Saturn, Titan, Uranus, Neptune and Pluto are 3D globes that
+  spin on a tilted axis, lit from one side, with procedural surfaces (continents and clouds, craters, bands, the Great Red Spot, Pluto's heart,
+  boiling Sun granulation and sunspots). Saturn's rings open and close; Jupiter's four moons circle it; Pluto has Charon.
+- **Motion:** the Moon orbits the Earth, the Overview Map and Asteroid Belt orbit at relative speeds, and the Comet follows a Kepler orbit
+  (fast near the Sun, tail always pointing away). The eclipse slides the Moon across the Sun, and the sky turns about Polaris.
+- **Deep sky:** galaxies and the Milky Way rotate, the Collision merges and separates, the pulsar's beams sweep, the black hole's disk spins,
+  the supernova shell expands, the Ring and Crab Nebulae pulse, the quasar jets stream, and the star diagram follows the Sun's life.
+- **Spacecraft:** all six models turn on their own and nod gently. LEFT/RIGHT still turns them by hand.
+- Code: `art_time()` in `src/astro_art.c` sets the animation clock; `globe()` draws the spinning planets.

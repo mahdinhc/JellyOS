@@ -102,7 +102,7 @@ static const cat CATS[] = { CAT("Sky & Moon", SKY), CAT("Solar System", SOL), CA
 /* ---- state ---- */
 enum { S_CATS, S_ITEMS, S_VIEW, S_FACTS, S_FORM, S_RESULT };
 static int st, ci, oi, ctop, otop, mass = 60, facing = 180, hint_ms;
-static double spin = .6, moon_jd = 2461390.0;   /* 2026-12-15 12:00 UT */
+static double spin = .6, anim, moon_jd = 2461390.0; static int paused;   /* 2026-12-15 12:00 UT */
 static form F; static resview RV;
 static const obj *cur(void) { return &CATS[ci].o[oi]; }
 
@@ -255,7 +255,7 @@ static void weight_view(void) {
 }
 static void view(void) {
   const obj *o = cur();
-  g_fullscreen = 1; gfx_clear();
+  g_fullscreen = 1; gfx_clear(); art_time(anim);
   if (st == S_FACTS) facts(o);
   else if (o->kind == K_PIC) o->art(o->arg);
   else if (o->kind == K_CRAFT) art_craft(o->arg, spin);
@@ -264,7 +264,7 @@ static void view(void) {
   else if (o->kind == K_WEIGHT) weight_view();
   else if (o->kind == K_SKY) { sky_setup(); sky_draw(); }
   titlebar(o->name);
-  if (st == S_VIEW) { if (o->kind == K_PIC) chip("OK: facts"); else if (o->kind == K_CRAFT) chip("\xe2\x97\x80\xe2\x96\xb6 turn  OK: facts"); }
+  if (st == S_VIEW) { if (o->kind == K_PIC) chip(paused ? "OK: facts  0: play" : "OK: facts  0: pause"); else if (o->kind == K_CRAFT) chip("\xe2\x97\x80\xe2\x96\xb6 turn  OK: facts  0: pause"); }
 }
 static const char *cat_name(int i) { return CATS[i].name; }
 static const char *obj_name(int i) { return CATS[ci].o[i].name; }
@@ -312,6 +312,7 @@ static void key(int k) {
       const obj *o = cur();
       if (up) { st = o->kind == K_SKY ? S_FORM : S_ITEMS; break; }
       if (k == JK_UP || k == JK_DOWN) { oi = (oi + (k == JK_UP ? CATS[ci].n - 1 : 1)) % CATS[ci].n; open_obj(); break; }
+      if (k == JK_0 && (o->kind == K_PIC || o->kind == K_CRAFT)) { paused = !paused; break; }
       if (k == JK_LEFT || k == JK_RIGHT) {
         int d = k == JK_RIGHT ? 1 : -1;
         if (o->kind == K_CRAFT) spin += .3 * d;
@@ -329,7 +330,10 @@ static void key(int k) {
     }
   }
 }
-static void tick(uint32_t ms) { if (hint_ms > 0) hint_ms -= (int)ms; }
+static void tick(uint32_t ms) {
+  if (hint_ms > 0) hint_ms -= (int)ms;
+  if (st == S_VIEW && !paused) { anim += ms / 1000.0; if (cur()->kind == K_CRAFT) spin += ms * .0007; }       /* everything keeps moving */
+}
 static void enter(void) { g_xtick = tick; st = S_CATS; }
 /* TOOLS jumps straight to a category from anywhere in the app */
 static menuitem MI[NCAT];

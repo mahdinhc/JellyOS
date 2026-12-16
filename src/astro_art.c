@@ -2,13 +2,15 @@
    Everything is drawn when opened (no cache), so the module costs almost no RAM. */
 #include "astro.h"
 #include <stdlib.h>
+#include <stdio.h>
 
-static unsigned seed;
+static unsigned seed; static double AT;            /* animation clock in seconds */
+void art_time(double t) { AT = t; }
 static int rnd(int n) { seed = seed * 1103515245 + 12345; return (int)((seed >> 16) % (unsigned)n); }
 static void dot(double x, double y) { if (x >= 0 && x < 192 && y >= 0 && y < 64) gfx_px((int)lround(x), (int)lround(y), 0); }
 static void line(double a, double b, double c, double d) { gfx_line((int)lround(a), (int)lround(b), (int)lround(c), (int)lround(d), 0); }
 static void label(int x, int y, const char *s) { gfx_text(&jy_fontS, x, y, s, 0); }
-static void dark(int stars) { gfx_fill(0, 0, 192, 64, 2); seed = 7; for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); gfx_px(x, y, 0); } }
+static void dark(int stars) { gfx_fill(0, 0, 192, 64, 2); seed = 7; for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
 static void lit(int x, int y, double v) {
   static const int BY[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
   if (x < 0 || x > 191 || y < 0 || y > 63) return;
@@ -25,100 +27,222 @@ static void ball(int cx, int cy, int r, int tex, double lx, double lz) {
     lit(cx + x, cy + y, v + .04);
   }
 }
-static void star(int x, int y, int s) { gfx_hline(x - s, x + s, y, 0); gfx_vline(x, y - s, y + s, 0); gfx_fill(x - 1, y - 1, 3, 3, 0); }
+
+/* ---- animated 3D globes: a point on a rotating sphere picks its colour from procedural noise ---- */
+static unsigned hsh(int x, int y, int z) { unsigned h = (unsigned)x * 73856093u ^ (unsigned)y * 19349663u ^ (unsigned)z * 83492791u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return h; }
+static double hv(int x, int y, int z) { return (hsh(x, y, z) & 1023) / 1023.0; }
+static double vn(double x, double y, double z) {
+  int xi = (int)floor(x), yi = (int)floor(y), zi = (int)floor(z); double fx = x - xi, fy = y - yi, fz = z - zi;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+  double a = hv(xi, yi, zi) + (hv(xi + 1, yi, zi) - hv(xi, yi, zi)) * fx, b = hv(xi, yi + 1, zi) + (hv(xi + 1, yi + 1, zi) - hv(xi, yi + 1, zi)) * fx;
+  double c = hv(xi, yi, zi + 1) + (hv(xi + 1, yi, zi + 1) - hv(xi, yi, zi + 1)) * fx, d = hv(xi, yi + 1, zi + 1) + (hv(xi + 1, yi + 1, zi + 1) - hv(xi, yi + 1, zi + 1)) * fx;
+  return (a + (b - a) * fy) + ((c + (d - c) * fy) - (a + (b - a) * fy)) * fz;
+}
+static double fbm(double x, double y, double z) { return vn(x, y, z) * .55 + vn(x * 2.1, y * 2.1, z * 2.1) * .3 + vn(x * 4.3, y * 4.3, z * 4.3) * .15; }
+static void lit3(int x, int y, double b) {
+  static const int BY[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+  if (x < 0 || x > 191 || y < 9 || y > 63) return;
+  if (b < 0) b = 0; if (b > 1) b = 1;
+  double v = b * 2; int lo = (int)v; if (lo > 1) lo = 1; double fr = v - lo;
+  gfx_px(x, y, 2 - (lo + (fr * 16 > BY[(y & 3) * 4 + (x & 3)] ? 1 : 0)));
+}
+enum { G_SUN, G_MERCURY, G_VENUS, G_EARTH, G_MARS, G_JUPITER, G_IO, G_EUROPA, G_GANY, G_SATURN, G_TITAN, G_URANUS, G_NEPTUNE, G_PLUTO, G_MOON };
+static double crater(double x, double y, double z, double sc) {                /* >0 inside a crater (0..1 from rim to centre) */
+  x *= sc; y *= sc; z *= sc; int cx = (int)floor(x), cy = (int)floor(y), cz = (int)floor(z);
+  double dx = x - cx - (.25 + .5 * hv(cx, cy, cz)), dy = y - cy - (.25 + .5 * hv(cy, cz, cx)), dz = z - cz - (.25 + .5 * hv(cz, cx, cy));
+  double d = sqrt(dx * dx + dy * dy + dz * dz), r = .18 + .17 * hv(cz, cy, cx); return d < r ? 1 - d / r : 0;
+}
+static double albedo(int body, double qx, double qy, double qz, double nz) {
+  double a, lon = atan2(qx, qz), t = AT;
+  switch (body) {
+  case G_SUN: a = .8 + .2 * fbm(qx * 7 + t * .35, qy * 7, qz * 7 - t * .2); if (fabs(qy) < .55 && fbm(qx * 2.4 + 7, qy * 2.4, qz * 2.4) > .66) a *= .42; return a * (.5 + .5 * nz);
+  case G_MERCURY: case G_MOON: a = .5 + .5 * (fbm(qx * 4, qy * 4, qz * 4) - .5); { double c = crater(qx, qy, qz, 4.5); if (c > 0) a = c > .78 ? a + .18 : a * (.55 + .3 * (1 - c)); } return a;
+  case G_VENUS: a = .62 + .3 * fbm(qx * 2.5 + 3 * fbm(qx * 1.4 + t * .05, qy * 1.4, qz * 1.4), qy * 2.5, qz * 2.5 + t * .04); return a;
+  case G_EARTH: { double h = fbm(qx * 2.3 + 3.1, qy * 2.3 + 1.7, qz * 2.3 + .4);
+    a = h > .54 ? .5 + (h - .54) * 1.3 : .17 + .12 * h; if (fabs(qy) > .88) a = .95;
+    double c = fbm(qx * 3.2 + t * .07 + 9, qy * 3.2 + 3, qz * 3.2 + t * .04 + 1); if (c > .58) a += (c - .58) * 2.6; return a > 1 ? 1 : a; }
+  case G_MARS: a = .42 + .36 * fbm(qx * 3, qy * 3 + 5, qz * 3); if (fbm(qx * 5 + 2, qy * 5, qz * 5) > .62) a -= .16; if (fabs(qy) > .9) a = .95; return a;
+  case G_JUPITER: { double w = fbm(qx * 3 + t * .02, qy * 3, qz * 3); a = .55 + .27 * sin(qy * 15 + w * 1.8);
+    double dl = lon - .5; dl -= 6.2832 * floor((dl + 3.1416) / 6.2832); double dy = qy + .37; if (dl * dl / .2 + dy * dy / .022 < 1) a = .2 + .15 * (dl * dl / .2 + dy * dy / .022); return a; }
+  case G_SATURN: { double w = fbm(qx * 2.5, qy * 2.5, qz * 2.5 + t * .02); return .64 + .2 * sin(qy * 10 + w * 1.4); }
+  case G_NEPTUNE: { double w = fbm(qx * 3, qy * 3, qz * 3 + t * .02); a = .4 + .22 * sin(qy * 9 + w * 2); double dl = lon + .4, dy = qy + .3; if (dl * dl / .09 + dy * dy / .03 < 1) a = .15; return a; }
+  case G_URANUS: return .66 + .07 * sin(qy * 7) + .05 * fbm(qx * 3, qy * 3, qz * 3);
+  case G_IO: a = .66 + .24 * (fbm(qx * 5, qy * 5, qz * 5) - .5); { double c = crater(qx, qy, qz, 3.5); if (c > .45) a = .14 + .1 * c; } return a;
+  case G_EUROPA: a = .86 - .14 * fbm(qx * 3, qy * 3, qz * 3); if (fabs(fbm(qx * 6 + 1, qy * 6, qz * 6) - .5) < .028) a = .3; if (fabs(fbm(qx * 4, qy * 4 + 9, qz * 4) - .5) < .02) a = .35; return a;
+  case G_GANY: a = fbm(qx * 2.5, qy * 2.5, qz * 2.5) > .55 ? .36 : .66; { double c = crater(qx, qy, qz, 5); if (c > .6) a += .2; } return a;
+  case G_TITAN: return .56 + .07 * fbm(qx * 2 + t * .02, qy * 2, qz * 2) + .35 * (1 - nz) * (1 - nz);
+  case G_PLUTO: { a = .42 + .33 * fbm(qx * 3, qy * 3, qz * 3); double dl = lon - .5, dy = qy - .1; if (dl * dl / .3 + dy * dy / .2 < 1) a = .94; return a; }
+  }
+  return .5;
+}
+/* a lit, spinning ball. tilt: axis roll on screen; spin: rotation angle; (lx,ly,lz) light direction */
+static void globe(int cx, int cy, int r, int body, double tilt, double spin, double lx, double ly, double lz) {
+  double ct = cos(tilt), st = sin(tilt), cs = cos(spin), ss = sin(spin), n = sqrt(lx * lx + ly * ly + lz * lz); lx /= n; ly /= n; lz /= n;
+  for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+    double nx = (double)x / r, ny = (double)y / r, q = 1 - nx * nx - ny * ny; if (q < 0) continue;
+    double nz = sqrt(q), px = nx * ct + ny * st, py = -nx * st + ny * ct, qx = px * cs + nz * ss, qz = -px * ss + nz * cs;
+    double v = nx * lx + ny * ly + nz * lz; if (v < 0) v = 0;
+    double a = albedo(body, qx, py, qz, nz), b = body == G_SUN ? a : pow(a * (.16 + 1.0 * v), .68) * 1.05;
+    if (body == G_EARTH && nz < .22 && v > .05) b += .3 * (1 - nz / .22);                    /* thin atmosphere */
+    lit3(cx + x, cy + y, b + .02);
+  }
+}
+/* Saturn-style rings: ellipse a x b, rolled by rot; front = near half */
+static void ring3(double cx, double cy, double a, double b, double rot, int front, int dense) {
+  double cr = cos(rot), sr = sin(rot);
+  for (int i = 0; i < dense; i++) { double t = i * 6.28319 / dense, s = sin(t); if ((s > 0) != front) continue; double x = a * cos(t), y = b * s; dot(cx + x * cr - y * sr, cy + x * sr + y * cr); }
+}
+static double frac1(double x) { return x - floor(x); }
+static double hr(int i) { return (hsh(i, 17, 5) & 1023) / 1023.0; }              /* stable random 0..1 for particle i */
+/* Kepler's equation: eccentric anomaly from mean anomaly */
+static double kepler(double M, double e) { double E = M; for (int i = 0; i < 12; i++) E -= (E - e * sin(E) - M) / (1 - e * cos(E)); return E; }
+static void star(int x, int y, int s) { double k = .5 + .5 * sin(AT * 3.1 + x * .37 + y * .53); int q = s + (k > .75 ? 1 : 0) - (k < .15 && s > 1 ? 1 : 0); gfx_hline(x - q, x + q, y, 0); gfx_vline(x, y - q, y + q, 0); gfx_fill(x - 1, y - 1, 3, 3, 0); }
 static void oval(double cx, double cy, double rx, double ry, double rot, int n) {
   for (int i = 0; i < n; i++) { double t = i * 6.28319 / n, x = rx * cos(t), y = ry * sin(t); dot(cx + x * cos(rot) - y * sin(rot), cy + x * sin(rot) + y * cos(rot)); }
 }
 static void half_ring(int cx, int cy, double a, double b, int front) {
   for (int i = 0; i < 900; i++) { double t = i * 6.28319 / 900, s = sin(t); if ((s > 0) == front) dot(cx + a * cos(t), cy + b * s); }
 }
+static double puff_w = 0;                                  /* swirl rate for the next puffs */
 static void puff(double cx, double cy, double rx, double ry, int n) {
-  for (int i = 0; i < n; i++) { double r = rnd(1000) / 1000.0, t; r *= rnd(1000) / 1000.0 + .4; t = rnd(628) / 100.0; dot(cx + rx * r * cos(t), cy + ry * r * sin(t)); }
+  for (int i = 0; i < n; i++) { double r = rnd(1000) / 1000.0, t; r *= rnd(1000) / 1000.0 + .4; t = rnd(628) / 100.0 + AT * puff_w / (.25 + r); dot(cx + rx * r * cos(t), cy + ry * r * sin(t)); }
 }
-static void spiral(int cx, int cy, double R, double flat, double rot, int n) {
-  for (int i = 0; i < n; i++) { double r = rnd(1000) / 1000.0, t = (i & 1) * 3.14159 + r * 8 + (rnd(100) - 50) / 90.0, x = r * R * cos(t), y = r * R * flat * sin(t);
+static void spiral(double cx, double cy, double R, double flat, double rot, int n, double sp) {
+  for (int i = 0; i < n; i++) { double r = rnd(1000) / 1000.0, t = (i & 1) * 3.14159 + r * 8 + (rnd(100) - 50) / 90.0 + AT * sp * (1 + .12 * (1 - r)), x = r * R * cos(t), y = r * R * flat * sin(t);
     dot(cx + x * cos(rot) - y * sin(rot), cy + x * sin(rot) + y * cos(rot)); }
 }
 
 /* ---- Solar System ---- */
+static void ball_at(double x, double y, int r, int body, double spin) { globe((int)lround(x), (int)lround(y), r, body, .2, spin, -.62, -.1, .78); }
 void art_planet(int which) {
+  double t = AT;
   dark(which == AP_MAP ? 25 : 40);
   switch (which) {
-    case AP_SUN: ball(96, 37, 18, 3, 0, 1); for (int i = 0; i < 24; i++) { double a = i * .2618; int l = 22 + (i % 3) * 3; line(96 + 20 * cos(a), 37 + 20 * sin(a), 96 + l * cos(a), 37 + l * sin(a)); } break;
-    case AP_MERCURY: ball(96, 37, 17, 2, -.65, .65); break;
-    case AP_VENUS: ball(96, 37, 23, 1, -.6, .75); break;
-    case AP_EARTH: ball(76, 37, 24, 2, -.7, .6); ball(146, 28, 7, 2, -.7, .6); label(136, 40, "Moon"); break;
-    case AP_MARS: ball(96, 37, 24, 2, -.65, .65); break;
-    case AP_BELT: ball(96, 37, 6, 3, 0, 1); for (int i = 0; i < 700; i++) { double t = rnd(628) / 100.0, r = 55 + rnd(16); dot(96 + r * cos(t), 37 + r * .31 * sin(t)); }
+    case AP_SUN: globe(96, 37, 18, G_SUN, .1, t * .3, 0, 0, 1);
+      for (int i = 0; i < 24; i++) { double a = i * .2618 + t * .05, l = 22 + (i % 3) * 3 + 3 * sin(t * 3 + i * 1.7); line(96 + 20 * cos(a), 37 + 20 * sin(a), 96 + l * cos(a), 37 + l * sin(a)); }
+      for (int p = 0; p < 2; p++) { double a0 = 1.2 + p * 3.3 + .25 * sin(t * .3 + p), h = 8 + 4 * sin(t * 1.1 + p * 2), w = .5;       /* prominences */
+        for (int k = 0; k <= 20; k++) { double u = k / 20.0, a = a0 + (u - .5) * w, rr = 19 + h * sin(u * 3.1416); dot(96 + rr * cos(a), 37 + rr * sin(a)); } } break;
+    case AP_MERCURY: globe(96, 37, 17, G_MERCURY, .1, t * .25, -.65, -.1, .65); break;
+    case AP_VENUS: globe(96, 37, 23, G_VENUS, 3.1, -t * .1, -.6, -.1, .75); break;
+    case AP_EARTH: { double th = t * .8, mx = 96 + 74 * cos(th), my = 38 + 13 * sin(th); int front = sin(th) > 0;      /* the Moon circles the Earth */
+      for (int k = 0; k < 120; k++) { double u = k * .0524; dot(96 + 74 * cos(u), 38 + 13 * sin(u)); }
+      if (!front) ball_at(mx, my, 6, G_MOON, th);
+      globe(96, 38, 19, G_EARTH, .41, t * 1.4, -.7, -.1, .6);
+      if (front) ball_at(mx, my, 6, G_MOON, th);
+      { int lx = (int)mx - 8, ly = (int)my + 8; if (ly > 58) ly = (int)my - 15; label(lx, ly, "Moon"); } break; }
+    case AP_MARS: globe(96, 37, 24, G_MARS, .44, t * 1.2, -.65, -.1, .65); break;
+    case AP_BELT: globe(96, 37, 6, G_SUN, 0, t, 0, 0, 1);
+      for (int i = 0; i < 700; i++) { double r = 55 + (hsh(i, 3, 3) & 15), w = .3 * pow(55 / r, 1.5), a = hr(i) * 6.2832 + t * w; dot(96 + r * cos(a), 37 + r * .31 * sin(a)); }
       for (int k = 0; k < 300; k += 3) { double u = k * .021; dot(96 + 32 * cos(u), 37 + 10 * sin(u)); dot(96 + 90 * cos(u), 37 + 26 * sin(u)); }
-      ball(124, 42, 3, 0, 0, 1); ball(22, 45, 5, 1, 0, 1); break;
-    case AP_JUPITER: ball(96, 37, 26, 1, -.5, .8); break;
-    case AP_IO: ball(96, 37, 21, 0, -.55, .75); for (int i = 0; i < 14; i++) { int x = rnd(30), y = rnd(28); oval(82 + x, 24 + y, 2, 2, 0, 10); } puff(118, 17, 9, 6, 120); break;
-    case AP_EUROPA: ball(96, 37, 22, 0, -.55, .75); for (int i = 0; i < 9; i++) { double x = 78 + rnd(30), y = 20 + rnd(34); for (int j = 0; j < 18; j++) { gfx_px((int)x, (int)y, 2); x += 1; y += rnd(3) - 1; if (hypot(x - 96, y - 37) > 21) break; } } break;
-    case AP_GANYMEDE: ball(96, 37, 23, 0, -.55, .75); for (int i = 0; i < 60; i++) { int x = 80 + rnd(32), y = 20 + rnd(34); if (hypot(x - 96, y - 37) < 21) gfx_fill(x, y, 2, 2, 2); } break;
-    case AP_SATURN: half_ring(96, 37, 52, 14, 0); half_ring(96, 37, 45, 12, 0); ball(96, 37, 19, 1, -.6, .7); half_ring(96, 37, 52, 14, 1); half_ring(96, 37, 48, 13, 1); half_ring(96, 37, 45, 12, 1); break;
-    case AP_TITAN: ball(96, 37, 20, 0, -.55, .75); oval(96, 37, 23, 23, 0, 90); oval(96, 37, 26, 26, 0, 50); break;
-    case AP_URANUS: half_ring(96, 37, 8, 27, 0); ball(96, 37, 20, 0, -.6, .75); half_ring(96, 37, 8, 27, 1); break;
-    case AP_NEPTUNE: ball(96, 37, 23, 1, -.6, .7); break;
-    case AP_PLUTO: ball(96, 37, 12, 2, -.6, .65); break;
-    case AP_COMET: ball(150, 44, 6, 3, 0, 1); for (int i = 0; i < 900; i++) { double r = rnd(1000) / 1000.0, j; r *= r; j = (rnd(100) - 50) * r * .2; dot(148 - r * 130, 43 - r * 28 + j); }
-      for (int x = 0; x < 130; x += 2) dot(146 - x, 44 - x * .12); break;
-    case AP_MAP: { static const char *const NM[4] = {"Me","V","E","Ma"}; ball(96, 37, 6, 3, 0, 1);
-      for (int i = 0; i < 4; i++) { double a = 20 + i * 22, b = a * .31, t = 1 + i * 1.7; for (int k = 0; k < 200; k += 3) { double u = k * .0314; dot(96 + a * cos(u), 37 + b * sin(u)); }
-        ball((int)(96 + a * cos(t)), (int)(37 + b * sin(t)), 3, 0, -.3, .9); { int lx = (int)(100 + a * cos(t)); if (lx > 176) lx -= 18; label(lx, (int)(33 + b * sin(t)), NM[i]); } } break; }
-    case AP_ECLIPSE: for (int i = 0; i < 1200; i++) { double t = rnd(628) / 100.0, r = rnd(100); r = 20 + r * rnd(100) / 800.0; dot(96 + r * cos(t), 37 + r * sin(t)); }
-      for (int y = -19; y <= 19; y++) { int h = (int)sqrt(361 - y * y); gfx_hline(96 - h, 96 + h, 37 + y, 2); } ball(112, 27, 1, 3, 0, 1); break;
-    case AP_FIND_POLARIS: { static const int p[8][2] = {{14,48},{36,42},{54,43},{74,45},{80,59},{108,58},{112,39},{168,15}};
-      for (int i = 0; i < 6; i++) line(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]); line(74, 45, 112, 39);
-      for (int i = 0; i < 8; i++) star(p[i][0], p[i][1], 2);
-      for (int i = 1; i < 9; i++) dot(112 + i * 6.2, 39 - i * 2.7);
+      { double am = 1.2 * t * pow(32 / 32.0, -1.5) * .45, aj = am * pow(32 / 90.0, 1.5); ball_at(96 + 32 * cos(am + 1), 37 + 10 * sin(am + 1), 3, G_MARS, t * 2); ball_at(96 + 90 * cos(aj + 2), 37 + 26 * sin(aj + 2), 5, G_JUPITER, t * 3); } break;
+    case AP_JUPITER: { static const double A[4] = {38, 50, 65, 86}, W[4] = {1.7, .85, .42, .18}; static const char *const NM[4] = {"Io","Eu","Ga","Ca"};
+      globe(96, 37, 22, G_JUPITER, .05, t * 2.4, -.5, -.1, .8);
+      for (int i = 0; i < 4; i++) { double a = t * W[i] + i * 1.9, x = 96 + A[i] * cos(a), y = 37 + 3 * sin(a); if (sin(a) < 0 && fabs(x - 96) < 22) continue;
+        ball_at(x, y, i == 2 ? 2 : 1, G_GANY, 0); if (x > 8 && x < 176) label((int)x - 3, (int)y + 5, NM[i]); } } break;
+    case AP_IO: { globe(96, 37, 21, G_IO, .2, t * .9, -.55, -.1, .75); double u = frac1(t * .35);
+      for (int i = 0; i < 70; i++) { double h = hr(i), p = u * 1.2 - h * .3; if (p < 0 || p > 1) continue; double ang = -1.0 + (hr(i + 99) - .5) * .5; dot(110 + 4 * (p * 30) * cos(ang) * .35 + (h - .5) * 4, 20 - p * 14 + 14 * p * p); } } break;
+    case AP_EUROPA: globe(96, 37, 22, G_EUROPA, .15, t * .8, -.55, -.1, .75); break;
+    case AP_GANYMEDE: globe(96, 37, 23, G_GANY, .15, t * .6, -.55, -.1, .75); break;
+    case AP_SATURN: { double k = .2 + .09 * sin(t * .35), rot = -.42;                               /* rings open and close as it nods */
+      ring3(96, 37, 52, 52 * k, rot, 0, 900); ring3(96, 37, 45, 45 * k, rot, 0, 800); globe(96, 37, 19, G_SATURN, -.42, t * 2.4, -.6, -.1, .7);
+      ring3(96, 37, 52, 52 * k, rot, 1, 900); ring3(96, 37, 48, 48 * k, rot, 1, 700); ring3(96, 37, 45, 45 * k, rot, 1, 800); } break;
+    case AP_TITAN: globe(96, 37, 20, G_TITAN, .1, t * .7, -.55, -.1, .75); oval(96, 37, 23, 23, 0, 90); oval(96, 37, 26 + sin(t * 1.5), 26 + sin(t * 1.5), 0, 50); break;
+    case AP_URANUS: { double w = .1 * sin(t * .5); ring3(96, 37, 8 + w * 8, 27, 0, 0, 500); globe(96, 37, 20, G_URANUS, 1.71, t * 1.5, -.6, -.1, .75); ring3(96, 37, 8 + w * 8, 27, 0, 1, 500); } break;
+    case AP_NEPTUNE: globe(96, 37, 23, G_NEPTUNE, .5, t * 1.8, -.6, -.1, .7); break;
+    case AP_PLUTO: globe(96, 37, 17, G_PLUTO, .2, t * .5, -.6, -.1, .65); ball_at(96 + 34 * cos(t * .5 + 2), 37 + 8 * sin(t * .5 + 2), 4, G_MOON, t); break;
+    case AP_COMET: { const double ea = .7, a = 72, sx = 62, sy = 38, rot = -.12; double M = t * .35, E = kepler(fmod(M, 6.2832), ea), X = -a * (cos(E) - ea), Y = a * sqrt(1 - ea * ea) * sin(E) * .33;
+      double px = sx + X * cos(rot) - Y * sin(rot), py = sy + X * sin(rot) + Y * cos(rot), dx = px - sx, dy = py - sy, r = sqrt(dx * dx + dy * dy) + .01, ux = dx / r, uy = dy / r;
+      for (int k = 0; k < 160; k++) { double u = k * .03927, x = -a * (cos(u) - ea), y = a * sqrt(1 - ea * ea) * sin(u) * .33; if (k & 1) dot(sx + x * cos(rot) - y * sin(rot), sy + x * sin(rot) + y * cos(rot)); }
+      globe((int)sx, (int)sy, 5, G_SUN, 0, t * .5, 0, 0, 1); { double L = 34 * pow(45 / r, 1.2); if (L > 90) L = 90; if (L < 16) L = 16;     /* tails point away from the Sun */
+        for (int i = 0; i < 380; i++) { double s0 = frac1(hr(i) + t * .6), sp = (hr(i + 300) - .5) * .22 * s0, d = s0 * L, curve = s0 * s0 * L * .12, nxp = -uy, nyp = ux;
+          if (hr(i + 700) > 1 - s0 * .7) continue; dot(px + ux * d + nxp * (sp * L + curve * .5), py + uy * d + nyp * (sp * L + curve * .5)); } }
+      gfx_fill((int)px - 1, (int)py - 1, 3, 3, 0); for (int i = 0; i < 12; i++) { double a2 = i * .52 + t * 5; dot(px + 5 * cos(a2), py + 5 * sin(a2)); } } break;
+    case AP_MAP: { static const char *const NM[4] = {"Me","V","E","Ma"}; static const int BD[4] = {G_MERCURY, G_VENUS, G_EARTH, G_MARS}; globe(96, 37, 6, G_SUN, 0, t, 0, 0, 1);
+      for (int i = 0; i < 4; i++) { double a = 20 + i * 22, b = a * .31, ang = 1 + i * 1.7 + 2.2 * t * pow(20 / a, 1.5);
+        for (int k = 0; k < 200; k += 3) { double u = k * .0314; dot(96 + a * cos(u), 37 + b * sin(u)); }
+        ball_at(96 + a * cos(ang), 37 + b * sin(ang), 3, BD[i], t * 3); { int lx = (int)(100 + a * cos(ang)); if (lx > 176) lx -= 18; label(lx, (int)(33 + b * sin(ang)), NM[i]); } } break; }
+    case AP_ECLIPSE: { double dx = 56 * sin(t * .45), cov; int mx = (int)(96 + dx), my = 35;                  /* the Moon slides across the Sun */
+      for (int i = 0; i < 1200; i++) { double a = hr(i) * 6.2832, r = hr(i + 4000); r = 20 + r * hr(i + 8000) * 22 * (1 + .12 * sin(t * 2 + a * 3)); dot(96 + r * cos(a), 37 + r * sin(a)); }
+      globe(96, 37, 19, G_SUN, 0, t * .3, 0, 0, 1); for (int y = -20; y <= 20; y++) { double w = 400 - y * y; if (w < 0) continue; int h = (int)sqrt(w); gfx_hline(mx - h, mx + h, my + y, 2); }
+      { double d = fabs(dx) / 19.5; cov = d >= 2 ? 0 : d < 1e-6 ? 1 : fmax(0, 1 - d / 2); } if (fabs(fabs(dx) - 18) < 2) for (int i = 0; i < 6; i++) dot(96 + 19 * cos(i * 1.05 + (dx > 0 ? 1.6 : -1.6) + 3.14), 37 + 19 * sin(i * 1.05 + 1.2) * .5);
+      { char b[24]; snprintf(b, sizeof b, "%d%% covered", (int)(cov * 100 + .5)); label(2, 12, b); } break; }
+    case AP_FIND_POLARIS: { static const int p[8][2] = {{14,48},{36,42},{54,43},{74,45},{80,59},{108,58},{112,39},{168,15}}; double sw = .32 * sin(t * .5), cw = cos(sw), sn = sin(sw); double X[8], Y[8];
+      for (int i = 0; i < 8; i++) { double dx = p[i][0] - 168, dy = p[i][1] - 15; X[i] = 168 + dx * cw - dy * sn; Y[i] = 15 + dx * sn + dy * cw; }
+      for (int i = 0; i < 6; i++) line(X[i], Y[i], X[i + 1], Y[i + 1]); line(X[3], Y[3], X[6], Y[6]);                       /* the sky turns about Polaris */
+      for (int i = 0; i < 8; i++) star((int)lround(X[i]), (int)lround(Y[i]), 2);
+      for (int i = 1; i < 9; i++) { double dx = 112 + i * 6.2 - 168, dy = 39 - i * 2.7 - 15; dot(168 + dx * cw - dy * sn, 15 + dx * sn + dy * cw); }
       label(126, 12, "Polaris"); label(14, 30, "Big Dipper"); break; }
     case AP_FIND_M31: { static const int p[5][2] = {{120,18},{137,35},{152,26},{168,45},{184,30}};
       for (int i = 0; i < 4; i++) line(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]);
       for (int i = 0; i < 5; i++) star(p[i][0], p[i][1], 2);
-      puff(52, 42, 12, 4, 120); for (int x = 62; x < 130; x += 6) gfx_hline(x, x + 2, 42 - (x - 62) / 6, 0);
+      puff_w = .08; puff(52, 42, 12, 4, 120); puff_w = 0; for (int x = 62; x < 130; x += 6) gfx_hline(x, x + 2, 42 - (x - 62) / 6, 0);
       label(44, 50, "M31"); label(124, 10, "Cassiopeia"); break; }
   }
 }
 
 /* ---- stars, nebulae and galaxies ---- */
+static double smooth(double u) { return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); }
 void art_deep(int which) {
-  if (which == AD_HR) {                          /* star diagram: brightness against temperature */
+  double t = AT;
+  if (which == AD_HR) {                          /* star diagram: brightness against temperature, with the Sun's life as a moving dot */
     gfx_clear(); seed = 9; gfx_vline(12, 10, 54, 2); gfx_hline(12, 188, 54, 2);
     for (int i = 0; i < 170; i++) { double u = rnd(100) / 100.0; int x = rnd(9), y = rnd(7); gfx_px((int)(22 + u * 150 + x - 4), (int)(14 + u * 36 + y - 3), 2); }
     for (int i = 0; i < 40; i++) { int x = rnd(30), y = rnd(10); gfx_px(130 + x, 18 + y, 2); }
     for (int i = 0; i < 25; i++) { int x = rnd(30), y = rnd(7); gfx_px(40 + x, 43 + y, 2); }
     gfx_text(&jy_fontS, 110, 10, "giants", 2); gfx_text(&jy_fontS, 30, 34, "dwarfs", 2); gfx_text(&jy_fontS, 78, 22, "main line", 2);
-    gfx_text(&jy_fontS, 14, 56, "hot", 2); gfx_text(&jy_fontS, 100, 56, "cool", 2); gfx_text(&jy_fontS, 2, 10, "L", 2); return;
+    gfx_text(&jy_fontS, 14, 56, "hot", 2); gfx_text(&jy_fontS, 100, 56, "cool", 2); gfx_text(&jy_fontS, 2, 10, "L", 2);
+    { static const double K[6][2] = {{97,33},{97,33},{146,21},{136,19},{52,45},{52,45}}; static const double T[6] = {0, 2.5, 5, 6, 7.5, 9.5};    /* main line -> red giant -> white dwarf */
+      double u = fmod(t, 11); int k = 0; while (k < 4 && u > T[k + 1]) k++; double w = u > T[5] ? 1 : smooth((u - T[k]) / (T[k + 1] - T[k]));
+      double x = K[k][0] + (K[k + 1][0] - K[k][0]) * w, y = K[k][1] + (K[k + 1][1] - K[k][1]) * w;
+      for (int i = 1; i <= 8; i++) { double v = u - i * .25, ww; if (v < 0) break; int kk = 0; while (kk < 4 && v > T[kk + 1]) kk++; ww = v > T[5] ? 1 : smooth((v - T[kk]) / (T[kk + 1] - T[kk]));
+        gfx_px((int)(K[kk][0] + (K[kk + 1][0] - K[kk][0]) * ww), (int)(K[kk][1] + (K[kk + 1][1] - K[kk][1]) * ww), 2); }
+      gfx_fill((int)x - 3, (int)y - 3, 7, 7, 0); gfx_fill((int)x - 2, (int)y - 2, 5, 5, 2); gfx_text(&jy_fontS, (int)x + 6 > 160 ? (int)x - 22 : (int)x + 6, (int)y - 4, "Sun", 2); }
+    return;
   }
   dark(30);
   switch (which) {
-    case AD_PLEIADES: { static const int p[7][3] = {{82,34,3},{98,40,4},{110,28,2},{74,46,2},{90,22,2},{112,44,3},{66,32,2}};
-      for (int i = 0; i < 7; i++) { puff(p[i][0], p[i][1], 8, 6, 35); star(p[i][0], p[i][1], p[i][2]); } break; }
-    case AD_GLOBULAR: puff(96, 37, 44, 26, 1500); puff(96, 37, 14, 11, 700); break;
-    case AD_ORION_NEB: puff(96, 37, 38, 24, 800); puff(86, 33, 22, 12, 500); puff(110, 45, 18, 10, 250); star(94, 36, 3); star(101, 40, 2); break;
-    case AD_HORSEHEAD: for (int i = 0; i < 1700; i++) { int x = 20 + rnd(152), y = 12 + rnd(50); dot(x, y); }
+    case AD_PLEIADES: { static const int p[7][3] = {{82,34,3},{98,40,4},{110,28,2},{74,46,2},{90,22,2},{112,44,3},{66,32,2}}; puff_w = .12;
+      for (int i = 0; i < 7; i++) { puff(p[i][0], p[i][1], 8, 6, 35); star(p[i][0], p[i][1], p[i][2]); } puff_w = 0; break; }
+    case AD_GLOBULAR: puff_w = .55; puff(96, 37, 44, 26, 1500); puff_w = 1.1; puff(96, 37, 14, 11, 700); puff_w = 0; break;
+    case AD_ORION_NEB: puff_w = .06; puff(96, 37, 38, 24, 800); puff(86, 33, 22, 12, 500); puff(110, 45, 18, 10, 250); puff_w = 0; star(94, 36, 3); star(101, 40, 2); break;
+    case AD_HORSEHEAD: for (int i = 0; i < 1700; i++) { int x = 20 + rnd(152), y = 12 + rnd(50); if (i % 9 == 0 && sin(t * 1.5 + i) > .6) continue; dot(x, y); }
       for (int y = 14; y < 64; y++) { int w = y < 26 ? 8 + (y - 14) : y < 34 ? 26 - (y - 26) : 12 + (y - 34) / 2; gfx_hline(92 - w / 2, 92 + w / 2 + (y < 30 ? 10 : 0), y, 2); } gfx_fill(96, 19, 3, 3, 0); break;
-    case AD_PILLARS: { static const int c[3][3] = {{68,18,13},{96,28,11},{122,40,9}}; puff(96, 36, 90, 28, 900);
+    case AD_PILLARS: { static const int c[3][3] = {{68,18,13},{96,28,11},{122,40,9}}; puff_w = .05; puff(96, 36, 90, 28, 900); puff_w = 0;
       for (int p = 0; p < 3; p++) for (int y = c[p][1]; y < 64; y++) { int w = c[p][2] + (int)(3 * sin(y * .4 + p)) + (y - c[p][1]) / 6;
         gfx_hline(c[p][0] - w / 2, c[p][0] + w / 2, y, 2); dot(c[p][0] - w / 2 - 1, y); dot(c[p][0] + w / 2 + 1, y); } break; }
-    case AD_RING: for (int i = 0; i < 1100; i++) { double t = rnd(628) / 100.0, r = rnd(100); r = 1 + (r - 50) / 300.0; dot(96 + 30 * r * cos(t), 37 + 20 * r * sin(t)); } dot(96, 37); puff(96, 37, 14, 9, 60); break;
-    case AD_CRAB: puff(96, 37, 38, 22, 450); for (int i = 0; i < 14; i++) { double t = i * .45, x = 96, y = 37;
-        for (int k = 0; k < 6; k++) { double nx = x + 6 * cos(t), ny = y + 3.6 * sin(t); nx += rnd(5) - 2; ny += rnd(5) - 2; line(x, y, nx, ny); x = nx; y = ny; } } break;
-    case AD_SUPERNOVA: puff(96, 37, 20, 16, 800); for (int i = 0; i < 40; i++) { double a = rnd(628) / 100.0, r = 18 + rnd(14); line(96 + r * cos(a), 37 + r * .8 * sin(a), 96 + (r + 9) * cos(a), 37 + (r + 9) * .8 * sin(a)); } break;
-    case AD_PULSAR: ball(96, 37, 9, 0, -.5, .8); for (int i = -3; i <= 3; i++) { line(100, 30, 124 + i * 3, 10 - i); line(92, 44, 68 + i * 3, 64 - i); } half_ring(96, 37, 26, 8, 0); half_ring(96, 37, 26, 8, 1); break;
-    case AD_BLACKHOLE: for (int i = 0; i < 1500; i++) { double t = rnd(628) / 100.0, r = 20 + rnd(rnd(30) + 1), x = 96 + r * 1.7 * cos(t), y = 37 + r * .28 * sin(t); if (sin(t) > 0 || fabs(x - 96) > 15) dot(x, y); }
-      for (int i = 0; i < 500; i++) { double t = 3.14159 + rnd(314) / 100.0, r = 16 + rnd(6); dot(96 + r * cos(t), 37 + r * sin(t)); } ball(96, 37, 13, 0, 0, 0); gfx_hline(60, 132, 41, 0); break;
-    case AD_MILKYWAY: for (int i = 0; i < 1600; i++) { double r = rnd(1000) / 1000.0, t = (i & 1) * 3.14159 + r * 7; t += (rnd(100) - 50) / 130.0 * (1 - r * .5); dot(96 + r * 88 * cos(t), 37 + r * 25 * sin(t)); }
+    case AD_RING: { double k = 1 + .035 * sin(t * 1.4);                                                    /* the shell breathes, the white dwarf flickers */
+      for (int i = 0; i < 1100; i++) { double a = rnd(628) / 100.0 + t * .04, r = rnd(100); r = 1 + (r - 50) / 300.0; dot(96 + 30 * k * r * cos(a), 37 + 20 * k * r * sin(a)); }
+      if (sin(t * 9) > -.4) dot(96, 37); puff_w = .08; puff(96, 37, 14, 9, 60); puff_w = 0; break; }
+    case AD_CRAB: puff_w = .05; puff(96, 37, 38, 22, 450); puff_w = 0; for (int i = 0; i < 14; i++) { double a = i * .45, x = 96, y = 37;
+        for (int k = 0; k < 6; k++) { double nx = x + 6 * cos(a), ny = y + 3.6 * sin(a); nx += rnd(5) - 2 + .8 * sin(t * 2 + i + k); ny += rnd(5) - 2 + .8 * cos(t * 2.3 + i * 2 + k); line(x, y, nx, ny); x = nx; y = ny; } }
+      if (frac1(t * 1.6) < .18) star(96, 37, 3); else dot(96, 37); break;                                  /* the pulsar at the heart */
+    case AD_SUPERNOVA: { double u = frac1(t / 7), R = 4 + 40 * u; int n = (int)(900 * (1 - .7 * u));
+      puff(96, 37, R, R * .8, n); for (int i = 0; i < 40; i++) { double a = rnd(628) / 100.0, r = R * (.8 + rnd(40) / 100.0); if (rnd(100) > 100 - (int)(u * 70)) continue; line(96 + r * cos(a), 37 + r * .8 * sin(a), 96 + (r + 9) * cos(a), 37 + (r + 9) * .8 * sin(a)); }
+      if (u < .12) for (int r = 0; r < 14 * (1 - u / .12) + 3; r += 2) oval(96, 37, r + 2, r + 2, 0, 40); break; }
+    case AD_PULSAR: { double ang = t * 3.2, ax = sin(.5), ay = -cos(.5), phi = .85, cp = cos(phi), sp = sin(phi), vx = -ay, vy = ax;       /* beams sweep around a tilted axis like a lighthouse */
+      double dx = ax * cp + vx * sp * 0, bz = sp * cos(ang), bx = ax * cp + (0) + vx * sp * sin(ang), by = ay * cp + vy * sp * sin(ang); (void)dx;
+      ball(96, 37, 9, 0, -.5, .8); for (int s = -1; s <= 1; s += 2) { for (int i = -2; i <= 2; i++) line(96, 37, 96 + s * (bx * 46 + i * 1.5), 37 + s * (by * 36 + i)); if (s * bz > .93) for (int r = 3; r < 26; r += 5) oval(96, 37, r, r, 0, 40); }
+      oval(96, 37, 26, 8, 0, 120); break; }
+    case AD_BLACKHOLE: for (int i = 0; i < 1500; i++) { double r = 20 + rnd(rnd(30) + 1), a = rnd(628) / 100.0 + t * .9 * pow(20 / r, 1.5), x = 96 + r * 1.7 * cos(a), y = 37 + r * .28 * sin(a);
+        if ((sin(a) > 0 || fabs(x - 96) > 15) && !(cos(a) < -.2 && i % 3 == 0 && sin(t * 5 + i) > .3)) dot(x, y); }
+      for (int i = 0; i < 500; i++) { double a = 3.14159 + rnd(314) / 100.0, r = 16 + rnd(6) + .5 * sin(t * 3 + i); dot(96 + r * cos(a), 37 + r * sin(a)); } ball(96, 37, 13, 0, 0, 0); gfx_hline(60, 132, 41, 0); break;
+    case AD_MILKYWAY: for (int i = 0; i < 1600; i++) { double r = rnd(1000) / 1000.0, a = (i & 1) * 3.14159 + r * 7 + t * .14 * (1 + .12 * (1 - r)); a += (rnd(100) - 50) / 130.0 * (1 - r * .5); dot(96 + r * 88 * cos(a), 37 + r * 25 * sin(a)); }
       for (int i = 0; i < 200; i++) { int x = rnd(17), y = rnd(7); dot(88 + x, 34 + y); } break;
-    case AD_MW_SIDE: puff(96, 37, 92, 6, 1500); puff(96, 37, 20, 14, 700); gfx_fill(140, 37, 3, 3, 0); line(141, 35, 150, 20); label(146, 11, "Sun"); break;
-    case AD_ANDROMEDA: spiral(96, 37, 52, .34, -.4, 1500); puff(96, 37, 12, 6, 350); ball(96, 37, 3, 3, 0, 1); ball(122, 52, 2, 0, 0, 1); ball(64, 20, 1, 0, 0, 1); break;
-    case AD_COLLISION: spiral(58, 36, 40, .45, .5, 800); spiral(136, 40, 32, .5, -.6, 600); line(84, 37, 102, 38); line(112, 39, 104, 38); break;
-    case AD_WHIRLPOOL: for (int i = 0; i < 1500; i++) { double r = rnd(1000) / 1000.0, t = (i & 1) * 3.14159 + r * 7; t += (rnd(60) - 30) / 100.0; dot(80 + r * 48 * cos(t), 38 + r * 25 * sin(t)); }
-      puff(80, 38, 7, 5, 200); puff(146, 20, 13, 9, 300); break;
-    case AD_SOMBRERO: puff(96, 35, 42, 22, 900); gfx_hline(30, 162, 40, 2); gfx_hline(36, 156, 41, 2); oval(96, 37, 70, 9, 0, 300); oval(96, 37, 64, 7, 0, 200); break;
+    case AD_MW_SIDE: puff_w = .1; puff(96, 37, 92, 6, 1500); puff(96, 37, 20, 14, 700); puff_w = 0; { double sy = 37 + 5 * sin(t * .8);                  /* the Sun bobs through the disk as it orbits */
+        gfx_fill(140, (int)sy, 3, 3, 0); line(141, sy - 2, 150, 20); label(146, 11, "Sun"); } break;
+    case AD_ANDROMEDA: spiral(96, 37, 52, .34, -.4, 1500, .22); puff_w = .2; puff(96, 37, 12, 6, 350); puff_w = 0; ball(96, 37, 3, 3, 0, 1);
+      ball(96 + 30 * cos(t * .6 + 1), 37 + 14 * sin(t * .6 + 1), 2, 0, 0, 1); ball(96 + 40 * cos(t * .35 + 4), 37 + 16 * sin(t * .35 + 4), 1, 0, 0, 1); break;
+    case AD_COLLISION: { double ph = t * .35, d = 14 + 36 * (.5 + .5 * cos(ph)), al = t * .22, mx = 97, my = 38, ox = d * .5 * cos(al), oy = d * .27 * sin(al);
+      spiral(mx - ox - 6, my - oy, 36, .45, .5, 800, .4); spiral(mx + ox + 6, my + oy, 30, .5, -.6, 600, -.35);
+      for (int i = 0; i < 160; i++) { double u = hr(i), x = mx - ox + 2 * ox * u, y = my - oy + 2 * oy * u + 10 * sin(u * 3.1416) * (hr(i + 50) - .5) * (1 + .4 * sin(t * 1.5 + i)); if (hr(i + 90) < .75) dot(x, y); } break; }
+    case AD_WHIRLPOOL: for (int i = 0; i < 1500; i++) { double r = rnd(1000) / 1000.0, a = (i & 1) * 3.14159 + r * 7 + t * .2; a += (rnd(60) - 30) / 100.0; dot(80 + r * 48 * cos(a), 38 + r * 25 * sin(a)); }
+      puff_w = .15; puff(80, 38, 7, 5, 200); puff(146 + 3 * cos(t * .3), 20 + 2 * sin(t * .3), 13, 9, 300); puff_w = 0; break;
+    case AD_SOMBRERO: puff_w = .03; puff(96, 35, 42, 22, 900); puff_w = 0; gfx_hline(30, 162, 40, 2); gfx_hline(36, 156, 41, 2); oval(96, 37, 70, 9, 0, 300); oval(96, 37, 64, 7, 0, 200);
+      for (int i = 0; i < 40; i++) { double a = hr(i) * 6.2832 + t * (.5 + hr(i + 5)), r = 56 + 12 * hr(i + 9); if (sin(a) > 0) dot(96 + r * cos(a) * 1.1, 37 + r * .13 * sin(a)); } break;
     case AD_QUASAR: oval(96, 37, 40, 9, -.3, 260); oval(96, 37, 26, 6, -.3, 180); ball(96, 37, 7, 3, 0, 1);
-      for (int s = -1; s < 2; s += 2) for (int i = 10; i < 56; i++) { int j = rnd(3); dot(96 + s * i * .45 + j - 1, 37 - s * i * .5); } break;
+      for (int i = 0; i < 60; i++) { double r = 18 + 24 * hr(i), a = hr(i + 70) * 6.2832 + t * 1.6 * pow(20 / r, 1.5), x = r * cos(a), y = r * .23 * sin(a); dot(96 + x * cos(.3) + y * sin(.3), 37 - x * sin(.3) + y * cos(.3)); }
+      for (int s = -1; s < 2; s += 2) { for (int i = 10; i < 56; i++) { int j = rnd(3); dot(96 + s * i * .45 + j - 1, 37 - s * i * .5); }
+        for (int k = 0; k < 4; k++) { double u = frac1(t * .45 + k * .25), r = 10 + 46 * u; ball(96 + s * r * .45, 37 - s * r * .5, 2 - (u > .6), 0, 0, 1); } } break;
   }
 }
 
@@ -257,10 +381,11 @@ void art_craft(int k, double spin) {
     static struct { double x[4], y[4], z, light; int kind; } S[600]; static int ord[600];
   dark(30);
   model(k); if (!nf) return;
+  double tl = .34 + .12 * sin(AT * .6), ctl = cos(tl), stl = sin(tl);                       /* a gentle nod while it turns */
   double ex = 0, lo = 999, hi = -999, cs = cos(k == AC_ROCKET ? spin : spin - .45), sn = sin(k == AC_ROCKET ? spin : spin - .45);
   for (int i = 0; i < nf; i++) { double q[4][3]; S[i].z = 0; S[i].kind = F[i].kind; ord[i] = i;
     for (int j = 0; j < 4; j++) { double *p = F[i].p[j], x = p[0]*cs + p[2]*sn, z = -p[0]*sn + p[2]*cs;
-      q[j][0] = x; q[j][1] = p[1]*.94 - z*.34; q[j][2] = p[1]*.34 + z*.94;
+      q[j][0] = x; q[j][1] = p[1]*ctl - z*stl; q[j][2] = p[1]*stl + z*ctl;
       S[i].x[j] = q[j][0]; S[i].y[j] = -q[j][1]; S[i].z += q[j][2]/4; ex = fmax(ex, fabs(q[j][0])); lo = fmin(lo, -q[j][1]); hi = fmax(hi, -q[j][1]); }
     double u[3], v[3], n[3]; for (int c = 0; c < 3; c++) { u[c] = q[2][c]-q[0][c]; v[c] = q[3][c]-q[1][c]; }
     for (int c = 0; c < 3; c++) n[c] = u[(c+1)%3]*v[(c+2)%3] - u[(c+2)%3]*v[(c+1)%3];

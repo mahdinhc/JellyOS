@@ -4,6 +4,7 @@
 #include "core.h"
 #define NCON 12
 void art_planet(int which);      /* AP_* */
+void art_time(double seconds);   /* animation clock: call before each draw */
 void art_deep(int which);        /* AD_* */
 void art_constellation(int i);   /* 0..NCON-1 */
 void art_craft(int which, double spin);  /* AC_* */

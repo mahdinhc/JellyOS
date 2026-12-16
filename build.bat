@@ -2,7 +2,7 @@
 setlocal
 
 set CFLAGS=-O2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-unused-function
-set CORE=src\gfx.c src\num.c src\expr.c src\tables.c src\mathx.c src\mem.c src\layout.c src\editor.c src\calc.c src\ui.c src\qr.c src\font_data.c src\app_calc.c src\grid.c src\app_stat.c src\widgets.c src\app_dist.c src\app_table.c src\app_eq.c src\app_sheet.c src\app_mat.c src\app_misc.c src\xapp.c src\app_graph.c src\app_lin.c src\scenes.c src\app_patterns.c src\browse.c src\app_astro.c src\astro_art.c src\app_sys.c src\app_prog.c src\face.c src\avatar.c src\mscenes.c
+set CORE=src\gfx.c src\num.c src\expr.c src\tables.c src\mathx.c src\mem.c src\layout.c src\editor.c src\calc.c src\ui.c src\qr.c src\font_data.c src\app_calc.c src\grid.c src\app_stat.c src\widgets.c src\app_dist.c src\app_table.c src\app_eq.c src\app_sheet.c src\app_mat.c src\app_misc.c src\xapp.c src\app_graph.c src\app_lin.c src\scenes.c src\app_patterns.c src\browse.c src\app_astro.c src\astro_art.c src\app_sys.c src\app_prog.c
 
 echo Compiling resources...
 windres emu\emu_win32.rc -O coff -o emu\emu_win32.res
