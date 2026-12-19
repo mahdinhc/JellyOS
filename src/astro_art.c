@@ -7,32 +7,18 @@
 static unsigned seed; static double AT;            /* animation clock in seconds */
 void art_time(double t) { AT = t; }
 static int rnd(int n) { seed = seed * 1103515245 + 12345; return (int)((seed >> 16) % (unsigned)n); }
-static void dot(double x, double y) { if (x >= 0 && x < 192 && y >= 0 && y < 64) gfx_px((int)lround(x), (int)lround(y), 0); }
-static void line(double a, double b, double c, double d) { gfx_line((int)lround(a), (int)lround(b), (int)lround(c), (int)lround(d), 0); }
-/* ---- camera: the app sets yaw/pitch/zoom; globes and craft turn for real, flat scenes are tilted and rotated afterwards ---- */
-static double VYAW, VPITCH; static int bgc = 2, defer, nlb; static struct { int x, y; char s[24]; } LB[24];
-void art_view(double yaw, double pitch) { VYAW = yaw; VPITCH = pitch; }
-void art_defer(int on) { defer = on; nlb = 0; }
-static void label(int x, int y, const char *s) {
-  if (defer && nlb < 24) { LB[nlb].x = x; LB[nlb].y = y; snprintf(LB[nlb].s, sizeof LB[nlb].s, "%s", s); nlb++; return; }
-  gfx_text(&jy_fontS, x, y, s, 0);
-}
+/* ---- camera: the app sets yaw/pitch/zoom for 3D objects (globes, craft). Zoom scales everything about the centre of the
+   picture at draw time, so the background stars stay put and nothing turns blocky. ---- */
+static double VYAW, VPITCH, ZM = 1;
+static double zx(double x) { return 96 + (x - 96) * ZM; }
+static double zy(double y) { return 37 + (y - 37) * ZM; }
+static void dot(double x, double y) { x = zx(x); y = zy(y); if (x >= 0 && x < 192 && y >= 0 && y < 64) gfx_px((int)lround(x), (int)lround(y), 0); }
+static void line(double a, double b, double c, double d) { gfx_line((int)lround(zx(a)), (int)lround(zy(b)), (int)lround(zx(c)), (int)lround(zy(d)), 0); }
+void art_view(double yaw, double pitch, double zoom) { VYAW = yaw; VPITCH = pitch; ZM = zoom < .2 ? .2 : zoom; }
+static void label(int x, int y, const char *s) { int w = gfx_text_w(&jy_fontS, s); gfx_text(&jy_fontS, (int)lround(zx(x + w / 2.0) - w / 2.0), (int)lround(zy(y + 3) - 3), s, 0); }
 int art_is_globe(int w) { return w <= AP_PLUTO && w != AP_BELT; }
-/* zoom about the middle of the picture; with affine, also turn the flat scene (yaw) and tilt it away from us (pitch) */
-void art_post(double yaw, double pitch, double zoom, int affine) {
-  static unsigned char src[192 * 64]; if (zoom < .2) zoom = .2;
-  double cp = affine ? cos(pitch) : 1, cy = affine ? cos(yaw) : 1, sy = affine ? sin(yaw) : 0; if (cp < .2) cp = .2;
-  memcpy(src, FB, sizeof src);
-  for (int y = 9; y < 64; y++) for (int x = 0; x < 192; x++) {
-    double dx = (x + .5 - 96) / zoom, dy = (y + .5 - 36) / zoom / cp, sx = 96 + cy * dx + sy * dy, ty = 36 - sy * dx + cy * dy; int ix = (int)floor(sx), iy = (int)floor(ty);
-    FB[y * 192 + x] = ix < 0 || ix > 191 || iy < 9 || iy > 63 ? bgc : src[iy * 192 + ix]; }
-  if (affine) for (int i = 0; i < nlb; i++) {                      /* text follows its anchor but is never rotated */
-    int w = gfx_text_w(&jy_fontS, LB[i].s); double ax = LB[i].x + w / 2.0 - 96, ay = LB[i].y + 3 - 36;
-    double px = 96 + (cy * ax - sy * ay) * zoom, py = 36 + (sy * ax + cy * ay) * cp * zoom; gfx_text(&jy_fontS, (int)(px - w / 2.0), (int)(py - 3), LB[i].s, 0); }
-  else if (nlb) for (int i = 0; i < nlb; i++) gfx_text(&jy_fontS, LB[i].x, LB[i].y, LB[i].s, 0);
-  nlb = 0; defer = 0;
-}
-static void dark(int stars) { bgc = 2; gfx_fill(0, 0, 192, 64, 2); seed = 7; for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
+static void dark(int stars) { gfx_fill(0, 0, 192, 64, 2); seed = 7; if (ZM < 1) stars += (int)((1 - ZM) * 1.6 * stars);                       /* zoomed out: more of the sky shows */
+  for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
 static void lit(int x, int y, double v) {
   static const int BY[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
   if (x < 0 || x > 191 || y < 0 || y > 63) return;
@@ -98,9 +84,10 @@ static double albedo(int body, double qx, double qy, double qz, double nz) {
   return .5;
 }
 /* a lit, spinning ball. tilt: axis roll on screen; spin: rotation angle; (lx,ly,lz) light direction */
-static void globe(int cx, int cy, int r, int body, double tilt, double spin, double lx, double ly, double lz) {
+static void globe(int cx0, int cy0, int r0, int body, double tilt, double spin, double lx, double ly, double lz) {
+  int cx = (int)lround(zx(cx0)), cy = (int)lround(zy(cy0)), r = (int)lround(r0 * ZM); if (r < 1) r = 1;
   double ct = cos(tilt), st = sin(tilt), cs = cos(spin + VYAW), ss = sin(spin + VYAW), cpv = cos(VPITCH), spv = sin(VPITCH), n = sqrt(lx * lx + ly * ly + lz * lz); lx /= n; ly /= n; lz /= n;
-  for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+  for (int y = fmax(-r, 9 - cy); y <= fmin(r, 63 - cy); y++) for (int x = fmax(-r, -cx); x <= fmin(r, 191 - cx); x++) {
     double nx = (double)x / r, ny = (double)y / r, q = 1 - nx * nx - ny * ny; if (q < 0) continue;
     double nz = sqrt(q), px = nx * ct + ny * st, py0 = -nx * st + ny * ct, py = py0 * cpv - nz * spv, nz2 = py0 * spv + nz * cpv, qx = px * cs + nz2 * ss, qz = -px * ss + nz2 * cs;
     double v = nx * lx + ny * ly + nz * lz; if (v < 0) v = 0;
@@ -207,7 +194,7 @@ static double smooth(double u) { return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2
 void art_deep(int which) {
   double t = AT;
   if (which == AD_HR) {                          /* star diagram: brightness against temperature, with the Sun's life as a moving dot */
-    bgc = 0; gfx_clear(); seed = 9; gfx_vline(12, 10, 54, 2); gfx_hline(12, 188, 54, 2);
+    gfx_clear(); seed = 9; gfx_vline(12, 10, 54, 2); gfx_hline(12, 188, 54, 2);
     for (int i = 0; i < 170; i++) { double u = rnd(100) / 100.0; int x = rnd(9), y = rnd(7); gfx_px((int)(22 + u * 150 + x - 4), (int)(14 + u * 36 + y - 3), 2); }
     for (int i = 0; i < 40; i++) { int x = rnd(30), y = rnd(10); gfx_px(130 + x, 18 + y, 2); }
     for (int i = 0; i < 25; i++) { int x = rnd(30), y = rnd(7); gfx_px(40 + x, 43 + y, 2); }
@@ -413,7 +400,7 @@ void art_craft(int k, double spin) {
     for (int c = 0; c < 3; c++) n[c] = u[(c+1)%3]*v[(c+2)%3] - u[(c+2)%3]*v[(c+1)%3];
     double l = sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]); for (int c = 0; c < 3; c++) NR[i][c] = l > 1e-9 ? n[c]/l : 0; if (n[2] < 0) l = -l;
     S[i].light = fabs(l) < 1e-9 ? 1 : .25 + .75*fmax(0, (-.55*n[0] + .5*n[1] + .67*n[2])/l); }
-  double sc = fmin(94/(ex+1), 52/(hi-lo+1)), my = (lo+hi)/2;
+  double sc = fmin(94/(ex+1), 52/(hi-lo+1)) * ZM, my = (lo+hi)/2;
   for (int a = 1; a < nf; a++) { int t = ord[a], b = a; while (b && S[ord[b-1]].z > S[t].z) { ord[b] = ord[b-1]; b--; } ord[b] = t; }
   for (int n = 0; n < nf; n++) { int i = ord[n]; int X[4], Y[4];
     for (int j = 0; j < 4; j++) { X[j] = lround(96 + S[i].x[j]*sc); Y[j] = lround(36.5 + (S[i].y[j]-my)*sc); }

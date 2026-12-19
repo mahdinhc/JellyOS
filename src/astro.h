@@ -5,10 +5,8 @@
 #define NCON 12
 void art_planet(int which);      /* AP_* */
 void art_time(double seconds);
-void art_view(double yaw, double pitch);   /* camera for globes and craft */
-void art_defer(int on);                    /* keep labels upright when the scene is turned afterwards */
+void art_view(double yaw, double pitch, double zoom);   /* camera for 3D objects: globes and craft */
 int art_is_globe(int which);               /* AP_*: a single 3D ball that turns natively */
-void art_post(double yaw, double pitch, double zoom, int affine);   /* zoom, and turn/tilt flat scenes */   /* animation clock: call before each draw */
 void art_deep(int which);        /* AD_* */
 void art_constellation(int i);   /* 0..NCON-1 */
 void art_craft(int which, double spin);  /* AC_* */

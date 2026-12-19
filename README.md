@@ -125,9 +125,12 @@ Exam mode turns it off.
 
 - **Lists:** UP/DOWN move, OK or EXE opens, a number jumps to that row (rows 1-9 with one digit; with more rows, two digits such as `1` then `3`).
   Every row now shows its number. Example: Astronomy > Galaxies > Andromeda.
-- **Pictures and spacecraft:** arrow keys rotate the scene like a 3D graph (planets turn and tip, flat scenes such as galaxies and orbits
-  rotate and tilt, spacecraft turn and tilt), `+` / `-` zoom, EXE shows the details, `0` pauses, BACK steps details > picture > list > categories.
-  The arrows no longer jump to the next object: to change object, press BACK, pick another, and open it.
+- **3D objects (planets, moons, the Sun, spacecraft):** arrow keys turn and tip them like a 3D graph (Saturn's rings follow), `+` / `-` zoom
+  from 0.4x to 2.5x, and `DEL` returns to the starting view. Zoom redraws the object, so detail stays sharp, and zooming out shows a fuller
+  sky of stars. The zoom level shows in the title bar.
+- **Flat scenes (galaxies, nebulae, orbit maps, comet, diagrams, constellations, planet sizes):** these stay as drawn; arrows and zoom do nothing.
+- **Everywhere:** EXE shows the details, `0` pauses the animation, and BACK steps details > picture > list > categories.
+  The arrows never jump to another object: press BACK, pick another, and open it.
 - Moon phase: LEFT/RIGHT change the day, UP/DOWN the week, EXE the date. Your weight: LEFT/RIGHT change the mass by 5 kg, UP/DOWN by 25 kg.
 
 ## Animated astronomy
