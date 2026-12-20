@@ -24,9 +24,10 @@ jelly-emu.exe: libjelly.a emu/emu_win32.c emu/emu_ui.c emu/emu_win32.res
 test: tests/test_core.c $(CORE)
 	$(CC) -O1 -g $(CFLAGS) -o test_core tests/test_core.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c -lm && ./test_core
 	$(CC) -O1 -g $(CFLAGS) -o test_browse tests/test_browse.c $(CORE) -lm && ./test_browse
+	$(CC) -O1 -g $(CFLAGS) -o test_astro tests/test_astro.c $(CORE) -lm && ./test_astro
 clean:
 	rm -f bench fuzz
-	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core test_browse bench fuzz
+	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core test_browse test_astro bench fuzz
 
 # ---- extra targets ----
 gallery: jelly-shot

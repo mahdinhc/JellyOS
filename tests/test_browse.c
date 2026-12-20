@@ -19,6 +19,11 @@ int main(void) {
   sel = 0; br_key(JK_1, 18, &sel); br_key(JK_DOWN, 18, &sel); r = br_key(JK_2, 18, &sel); C(r == 1 && sel == 1, "digit after DOWN starts fresh (row 2)");
   /* OK opens the highlighted row; the first digit already highlighted it */
   sel = 0; br_key(JK_1, 18, &sel); r = br_key(JK_OK, 18, &sel); C(r == 1 && sel == 0, "1 then OK opens row 1");
+  /* a lone first digit opens its row after a pause; any other key cancels the wait */
+  sel = 0; r = br_key(JK_1, 18, &sel); C(r == 0, "1 of 18 waits");
+  C(br_tick(500) == 0, "no timeout after 0.5 s"); C(br_tick(500) == 1 && sel == 0, "timeout after 1 s opens row 1");
+  C(br_tick(1000) == 0, "the timeout fires once");
+  sel = 0; br_key(JK_1, 18, &sel); br_key(JK_DOWN, 18, &sel); C(br_tick(2000) == 0, "another key cancels the wait");
   /* wraparound */
   sel = 0; br_key(JK_UP, 18, &sel); C(sel == 17, "UP wraps to the last row");
   sel = 17; br_key(JK_DOWN, 18, &sel); C(sel == 0, "DOWN wraps to the first row");

@@ -2,7 +2,7 @@
 #ifndef ASTRO_H
 #define ASTRO_H
 #include "core.h"
-#define NCON 12
+#define NCON 20
 void art_planet(int which);      /* AP_* */
 void art_time(double seconds);
 void art_view(double yaw, double pitch, double zoom);   /* camera for 3D objects: globes and craft */
@@ -16,9 +16,12 @@ void art_sizes(void);
 int  con_count(int c);
 void con_star(int c, int i, double *ra_h, double *dec_deg, double *mag);
 const char *con_lines(int c);    /* pairs of letters, 'a' = star 0 */
+int  con_names(int c, int i, int *star, const char **name);   /* i-th named star of constellation c; 0 when none left */
 enum { AP_SUN, AP_MERCURY, AP_VENUS, AP_EARTH, AP_MARS, AP_BELT, AP_JUPITER, AP_IO, AP_EUROPA, AP_GANYMEDE,
-       AP_SATURN, AP_TITAN, AP_URANUS, AP_NEPTUNE, AP_PLUTO, AP_COMET, AP_MAP, AP_ECLIPSE, AP_FIND_POLARIS, AP_FIND_M31 };
+       AP_SATURN, AP_TITAN, AP_URANUS, AP_NEPTUNE, AP_PLUTO, AP_COMET, AP_MAP, AP_ECLIPSE, AP_FIND_POLARIS, AP_FIND_M31,
+       AP_MOON, AP_CALLISTO, AP_ENCELADUS, AP_TRITON, AP_CHARON, AP_CERES };
 enum { AD_HR, AD_PLEIADES, AD_GLOBULAR, AD_ORION_NEB, AD_HORSEHEAD, AD_PILLARS, AD_RING, AD_CRAB, AD_SUPERNOVA, AD_PULSAR, AD_BLACKHOLE,
-       AD_MILKYWAY, AD_MW_SIDE, AD_ANDROMEDA, AD_COLLISION, AD_WHIRLPOOL, AD_SOMBRERO, AD_QUASAR };
-enum { AC_ROCKET, AC_LANDER, AC_ISS, AC_HUBBLE, AC_JWST, AC_VOYAGER };
+       AD_MILKYWAY, AD_MW_SIDE, AD_ANDROMEDA, AD_COLLISION, AD_WHIRLPOOL, AD_SOMBRERO, AD_QUASAR,
+       AD_STARSIZES, AD_BINARY, AD_TRANSIT, AD_HELIX, AD_TRIANGULUM, AD_LMC, AD_CENA, AD_M87 };
+enum { AC_ROCKET, AC_LANDER, AC_ISS, AC_HUBBLE, AC_JWST, AC_VOYAGER, AC_SPUTNIK, AC_APOLLO, AC_ROVER, AC_PARKER };
 #endif

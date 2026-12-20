@@ -17,10 +17,10 @@ void br_draw(br_name name, int n, int sel, int *top) {
 
 /* Up/Down move, OK/EXE opens. A digit jumps to that row; with 10 or more rows a second digit picks 10, 11, 12...
    (the first digit highlights its row, so OK still opens it). */
+static int pend, pend_ms;
 int br_key(int key, int n, int *sel) {
   static const int DIGIT[10] = { JK_0, JK_1, JK_2, JK_3, JK_4, JK_5, JK_6, JK_7, JK_8, JK_9 };
-  static int pend;
-  int first = pend; pend = 0;
+  int first = pend; pend = 0; pend_ms = 0;
   if (key == JK_UP) *sel = (*sel + n - 1) % n;
   else if (key == JK_DOWN) *sel = (*sel + 1) % n;
   else if (key == JK_OK || key == JK_EXE) return 1;
@@ -28,9 +28,18 @@ int br_key(int key, int n, int *sel) {
     if (first && first * 10 + d >= 1 && first * 10 + d <= n) { *sel = first * 10 + d - 1; return 1; }
     if (d >= 1 && d <= n) {
       *sel = d - 1;
-      if (d * 10 <= n) { pend = d; return 0; }                  /* could be the start of 10..n: wait for the next digit */
+      if (d * 10 <= n) { pend = d; pend_ms = 0; return 0; }                  /* could be the start of 10..n: wait for the next digit */
       return 1;
     }
   }
   return 0;
+}
+
+/* Call from the app's tick. A lone first digit (such as 1 in a list of 20) opens its row after a short pause,
+   like a phone keypad; returns 1 when that happens, and the highlighted row is the one to open. */
+int br_tick(unsigned ms) {
+  if (!pend) return 0;
+  pend_ms += (int)ms;
+  if (pend_ms < 900) return 0;
+  pend = 0; pend_ms = 0; return 1;
 }

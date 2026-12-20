@@ -205,7 +205,9 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     case WM_PAINT: {
       PAINTSTRUCT ps;
       HDC hdc = BeginPaint(hwnd, &ps);
-      int sc = (g_win_mode == MODE_LCD3) ? 3 : 2;
+      /* Calculator mode shows the LCD in a 252x84 box (1.31x). Draw it at its real size and let Windows enlarge it with
+         nearest-neighbour (COLORONCOLOR): every pixel survives. Shrinking a 2x copy with HALFTONE blurred single-pixel dots away. */
+      int sc = (g_win_mode == MODE_LCD3) ? 3 : (g_win_mode == MODE_LCD2) ? 2 : 1;
       int lw = JY_LCD_W * sc;
       int lh = JY_LCD_H * sc;
       emu_draw_lcd_only(g_lcd_buf, sc);
@@ -221,7 +223,7 @@ static LRESULT CALLBACK PaintBoxProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
       RECT rc;
       GetClientRect(hwnd, &rc);
-      SetStretchBltMode(hdc, HALFTONE);
+      SetStretchBltMode(hdc, COLORONCOLOR);
       SetBrushOrgEx(hdc, 0, 0, NULL);
       StretchDIBits(
         hdc,

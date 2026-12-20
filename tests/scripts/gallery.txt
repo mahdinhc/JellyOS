@@ -913,6 +913,7 @@ key ok
 shot gallery/58_astro_menu.png lcd
 type 2
 key down down down down down down down down down down down down
+key down down down
 key ok
 shot gallery/59_astro_saturn.png lcd
 key ok
@@ -934,6 +935,7 @@ key right right right right right right right right right right right right righ
 key ok
 type 3
 type 1
+key ok
 shot gallery/60c_constellation_orion.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left

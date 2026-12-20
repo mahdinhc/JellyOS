@@ -33,17 +33,23 @@ static const obj SOL[] = {
   PL("Mercury", AP_MERCURY, "Radius|2,440 km", "From Sun|57.9 M km", "Year|88 days", "Spin|59 days", "Gravity|3.7 m/s\xc2\xb2"),
   PL("Venus", AP_VENUS, "Radius|6,052 km", "From Sun|108 M km", "Year|225 days", "Spin|243 d backwards", "Surface|about 465 \xc2\xb0""C"),
   PL("Earth & Moon", AP_EARTH, "Radius|6,371 km", "From Sun|150 M km", "Year|365.25 days", "Moon radius|1,737 km", "Moon dist.|384,400 km"),
+  PL("Moon", AP_MOON, "Radius|1,737 km", "From Earth|384,400 km", "Orbit|27.3 days", "Spin|locked to Earth", "Gravity|1.62 m/s\xc2\xb2"),
   PL("Mars", AP_MARS, "Radius|3,390 km", "From Sun|228 M km", "Year|687 days", "Spin|24 h 37 min", "Gravity|3.72 m/s\xc2\xb2"),
   PL("Asteroid Belt", AP_BELT, "Between|Mars, Jupiter", "Made of|rock and metal", "Largest|Ceres", "Ceres width|about 940 km"),
+  PL("Ceres", AP_CERES, "Type|dwarf planet", "Radius|473 km", "From Sun|414 M km", "Year|4.6 years", "Spin|9 h 4 min"),
   PL("Jupiter", AP_JUPITER, "Radius|69,911 km", "From Sun|779 M km", "Year|11.9 years", "Spin|9 h 56 min", "Gravity|24.8 m/s\xc2\xb2"),
   PL("Io", AP_IO, "Moon of|Jupiter", "Radius|1,822 km", "Orbit|1.77 days", "Known for|volcanoes"),
   PL("Europa", AP_EUROPA, "Moon of|Jupiter", "Radius|1,561 km", "Orbit|3.55 days", "Known for|ocean under ice"),
   PL("Ganymede", AP_GANYMEDE, "Moon of|Jupiter", "Radius|2,634 km", "Orbit|7.15 days", "Known for|largest moon"),
+  PL("Callisto", AP_CALLISTO, "Moon of|Jupiter", "Radius|2,410 km", "Orbit|16.7 days", "Known for|oldest surface"),
   PL("Saturn", AP_SATURN, "Radius|58,232 km", "From Sun|1,434 M km", "Year|29.5 years", "Spin|about 10.7 h", "Rings|ice and rock"),
   PL("Titan", AP_TITAN, "Moon of|Saturn", "Radius|2,575 km", "Orbit|15.9 days", "Known for|thick air"),
+  PL("Enceladus", AP_ENCELADUS, "Moon of|Saturn", "Radius|252 km", "Orbit|1.37 days", "Known for|ice geysers"),
   PL("Uranus", AP_URANUS, "Radius|25,362 km", "From Sun|2,871 M km", "Year|84 years", "Spin|17 h 14 min", "Tilt|98\xc2\xb0"),
   PL("Neptune", AP_NEPTUNE, "Radius|24,622 km", "From Sun|4,495 M km", "Year|165 years", "Spin|16 h 6 min", "Known for|fast winds"),
+  PL("Triton", AP_TRITON, "Moon of|Neptune", "Radius|1,353 km", "Orbit|5.9 d backwards", "Known for|nitrogen geysers"),
   PL("Pluto", AP_PLUTO, "Type|dwarf planet", "Radius|1,188 km", "From Sun|5,906 M km", "Year|248 years"),
+  PL("Charon", AP_CHARON, "Moon of|Pluto", "Radius|606 km", "Orbit|6.39 days", "Locked|always faces Pluto"),
   PL("Comet", AP_COMET, "Made of|ice and dust", "Tails|gas and dust", "Point|away from Sun", "Halley|every 76 years"),
 };
 static const obj CONSTEL[NCON] = {
@@ -59,15 +65,27 @@ static const obj CONSTEL[NCON] = {
   CN("Canis Major", 9, "Means|the Great Dog", "Bright star|Sirius", "Sirius|brightest at night", "Season|winter (north)"),
   CN("Scorpius", 10, "Means|the Scorpion", "Bright star|Antares", "Antares|red supergiant", "Season|summer (north)"),
   CN("Southern Cross", 11, "Latin name|Crux", "Bright star|Acrux", "Sky|southern", "Use|points south"),
+  CN("Bootes", 12, "Means|the Herdsman", "Bright star|Arcturus", "Shape|a kite", "Season|spring (north)"),
+  CN("Virgo", 13, "Means|the Maiden", "Bright star|Spica", "Season|spring (north)"),
+  CN("Sagittarius", 14, "Means|the Archer", "Shape|a teapot", "Points to|the galaxy centre", "Season|summer (north)"),
+  CN("Aquila", 15, "Means|the Eagle", "Bright star|Altair", "Part of|Summer Triangle", "Season|summer (north)"),
+  CN("Pegasus", 16, "Means|the winged horse", "Shape|Great Square", "Stars|Markab, Scheat", "Season|autumn (north)"),
+  CN("Auriga", 17, "Means|the Charioteer", "Bright star|Capella", "Shape|a pentagon", "Season|winter (north)"),
+  CN("Canis Minor", 18, "Means|the Little Dog", "Bright star|Procyon", "Season|winter (north)"),
+  CN("Centaurus", 19, "Means|the Centaur", "Has|Alpha Centauri", "Nearest|star system to Sun", "Sky|southern"),
 };
 static const obj STARS[] = {
   DP("Star Diagram", AD_HR, "Name|H-R diagram", "Across|temperature", "Up|brightness", "Sun|main sequence"),
+  DP("Star Sizes", AD_STARSIZES, "Compares|Sun to giants", "Largest here|Betelgeuse", "Width|about 760x the Sun", "Scale|logarithmic"),
+  DP("Binary Star", AD_BINARY, "What|two stars, one orbit", "They circle|a shared centre", "Common|many stars pair up", "Nearest|Alpha Centauri"),
+  DP("Exoplanet Transit", AD_TRANSIT, "Method|a dip in starlight", "Missions|Kepler, TESS", "Found|over 5,000 planets"),
   DP("Pleiades", AD_PLEIADES, "Catalogue|M45", "Type|open cluster", "Distance|about 440 ly"),
   DP("Globular Cluster", AD_GLOBULAR, "Catalogue|M13", "In|Hercules", "Stars|very old", "Distance|about 22,000 ly"),
   DP("Orion Nebula", AD_ORION_NEB, "Catalogue|M42", "Type|star nursery", "Distance|about 1,340 ly"),
   DP("Horsehead", AD_HORSEHEAD, "Type|dark nebula", "In|Orion", "Distance|about 1,300 ly"),
   DP("Pillars", AD_PILLARS, "In|Eagle Nebula", "Known for|star birth", "Distance|about 6,500 ly"),
   DP("Ring Nebula", AD_RING, "Catalogue|M57", "In|Lyra", "Type|dying star's gas", "Distance|about 2,300 ly"),
+  DP("Helix Nebula", AD_HELIX, "Catalogue|NGC 7293", "In|Aquarius", "Type|dying star's gas", "Distance|about 650 ly"),
   DP("Crab Nebula", AD_CRAB, "Catalogue|M1", "Type|supernova remains", "Seen|in the year 1054", "Distance|about 6,500 ly"),
   DP("Supernova", AD_SUPERNOVA, "What|exploding star", "Brightness|like a galaxy", "Leaves|neutron star or", "|black hole"),
   DP("Pulsar", AD_PULSAR, "What|neutron star", "Width|about 20 km", "Spin|very fast", "Beams|sweep like a lamp"),
@@ -77,9 +95,13 @@ static const obj GAL[] = {
   DP("Milky Way", AD_MILKYWAY, "What|our galaxy", "Type|barred spiral", "Stars|100-400 billion", "Width|about 100,000 ly"),
   DP("Milky Way Side", AD_MW_SIDE, "Shape|thin disc", "Middle|central bulge", "Sun from core|26,000 ly"),
   DP("Andromeda", AD_ANDROMEDA, "Catalogue|M31", "Type|spiral galaxy", "Distance|2.5 million ly"),
+  DP("Triangulum", AD_TRIANGULUM, "Catalogue|M33", "Type|spiral galaxy", "Distance|2.7 million ly", "Group|Local Group"),
+  DP("Large Magellanic Cloud", AD_LMC, "Type|satellite galaxy", "Distance|160,000 ly", "Sky|southern", "Holds|Tarantula Nebula"),
   DP("Future Collision", AD_COLLISION, "Who|Milky Way & M31", "When|billions of years", "Certain?|no"),
   DP("Whirlpool", AD_WHIRLPOOL, "Catalogue|M51", "Has|a companion", "Distance|about 30 M ly"),
   DP("Sombrero", AD_SOMBRERO, "Catalogue|M104", "Has|a dust lane", "Distance|about 30 M ly"),
+  DP("Centaurus A", AD_CENA, "Catalogue|NGC 5128", "Type|radio galaxy", "Distance|about 12 M ly", "Has|a dust lane"),
+  DP("M87 and Jet", AD_M87, "Catalogue|M87", "Type|giant elliptical", "Distance|about 53 M ly", "Black hole|imaged in 2019"),
   DP("Quasar", AD_QUASAR, "What|galaxy core", "Brightness|extreme", "Powered by|a black hole"),
 };
 static const obj CRAFT[] = {
@@ -89,6 +111,10 @@ static const obj CRAFT[] = {
   CR("Hubble", AC_HUBBLE, "Launched|1990", "Mirror|2.4 m", "Orbit|low Earth"),
   CR("James Webb", AC_JWST, "Launched|2021", "Mirror|6.5 m", "Sees|infrared", "Orbits near|Sun-Earth L2"),
   CR("Voyager 1", AC_VOYAGER, "Launched|1977", "Now in|interstellar space", "Since|2012"),
+  CR("Sputnik 1", AC_SPUTNIK, "Launched|4 October 1957", "First|artificial satellite", "Mass|83.6 kg", "Signal|beeped for 3 weeks"),
+  CR("Apollo Module", AC_APOLLO, "Mission|Apollo 11", "Parts|command + service", "Crew|3 astronauts", "Returned|24 July 1969"),
+  CR("Mars Rover", AC_ROVER, "Name|Curiosity", "Landed|August 2012", "Place|Gale crater", "Wheels|6"),
+  CR("Parker Probe", AC_PARKER, "Launched|2018", "Goal|fly through the corona", "Shield|carbon, about 2.3 m", "Speed|about 190 km/s"),
 };
 static const obj CALC[] = {
   TOOL("Your Weight", K_WEIGHT, 0), TOOL("Light Travel (km)", K_CALC, C_LIGHT_KM), TOOL("Light Years", K_CALC, C_LIGHT_LY),
@@ -165,11 +191,14 @@ static int calculate(int which, const double *in) {
 }
 
 /* ---- sky map: which bright stars are above the horizon (alt-az panorama) ---- */
-static const struct { const char *n; double ra, dec; float mag; } BRIGHT[] = {
-  {"Sirius",6.752,-16.72,-1.46},{"Canopus",6.399,-52.70,-0.74},{"Arcturus",14.261,19.18,-0.05},{"Vega",18.616,38.78,0.03},{"Capella",5.278,46.00,0.08},
-  {"Rigel",5.242,-8.20,0.13},{"Procyon",7.655,5.22,0.34},{"Betelgeuse",5.919,7.41,0.42},{"Altair",19.846,8.87,0.76},{"Aldebaran",4.599,16.51,0.85},
-  {"Antares",16.490,-26.43,1.09},{"Spica",13.420,-11.16,0.97},{"Pollux",7.755,28.03,1.14},{"Fomalhaut",22.961,-29.62,1.16},{"Deneb",20.690,45.28,1.25},
-  {"Regulus",10.140,11.97,1.35},{"Polaris",2.530,89.26,1.98} };
+static const struct { const char *n; double ra, dec; float mag; } BRIGHT[] = {     /* brightest first */
+  {"Sirius",6.752,-16.72,-1.46},{"Canopus",6.399,-52.70,-0.74},{"Arcturus",14.261,19.18,-0.05},{"Rigil Kent.",14.660,-60.83,-0.01},{"Vega",18.616,38.78,0.03},
+  {"Capella",5.278,46.00,0.08},{"Rigel",5.242,-8.20,0.13},{"Procyon",7.655,5.22,0.34},{"Betelgeuse",5.919,7.41,0.42},{"Achernar",1.628,-57.24,0.46},
+  {"Hadar",14.064,-60.37,0.61},{"Altair",19.846,8.87,0.76},{"Acrux",12.443,-63.10,0.76},{"Aldebaran",4.599,16.51,0.85},{"Spica",13.420,-11.16,0.97},
+  {"Antares",16.490,-26.43,1.09},{"Pollux",7.755,28.03,1.14},{"Fomalhaut",22.961,-29.62,1.16},{"Deneb",20.690,45.28,1.25},{"Mimosa",12.795,-59.69,1.25},
+  {"Regulus",10.140,11.97,1.35},{"Adhara",6.977,-28.97,1.50},{"Castor",7.577,31.89,1.58},{"Shaula",17.560,-37.10,1.63},{"Gacrux",12.519,-57.11,1.64},
+  {"Bellatrix",5.419,6.35,1.64},{"Elnath",5.438,28.61,1.65},{"Alnilam",5.604,-1.20,1.69},{"Alnair",22.137,-46.96,1.74},{"Alioth",12.900,55.96,1.76},
+  {"Dubhe",11.062,61.75,1.79},{"Mirfak",3.405,49.86,1.79},{"Kaus Aust.",18.403,-34.38,1.85},{"Sargas",17.622,-43.00,1.86},{"Polaris",2.530,89.26,1.98} };
 static double lst, latr;
 static void altaz(double ra, double dec, double *alt, double *az) {
   double H = (lst - ra) * 15 * M_PI / 180, d = dec * M_PI / 180;
@@ -198,13 +227,13 @@ static void sky_draw(void) {
     for (int i = 0; i < con_count(c); i++) { con_star(c, i, &ra, &dec, &mag); altaz(ra, dec, &a, &z); if (a > 0) gfx_px(sx(z), sy(a), 2); }
   }
   /* brightest first (table order); a name is drawn only where it fits without covering another */
-  int lx[8], ly[8], lw[8], nl = 0;
+  int lx[16], ly[16], lw[16], nl = 0;
   for (int i = 0; i < LEN(BRIGHT); i++) {
     altaz(BRIGHT[i].ra, BRIGHT[i].dec, &a, &z); if (a <= 0) continue;
     int x = sx(z), y = sy(a), r = BRIGHT[i].mag < 0.5 ? 2 : BRIGHT[i].mag < 1.8 ? 1 : 0;
     if (x < 0 || x > 191) continue;
     gfx_fill(x - r, y - r, 2 * r + 1, 2 * r + 1, 2);
-    if (BRIGHT[i].mag >= 0.9 || nl >= 8) continue;
+    if (BRIGHT[i].mag >= 1.7 || nl >= 14) continue;
     int w = gfx_text_w(&jy_fontS, BRIGHT[i].n), tx = x + r + 2, ty = y - 8, clash = 0;
     if (tx + w > 191) tx = x - r - 2 - w;
     if (ty < 10) ty = y + 2;
@@ -341,6 +370,7 @@ static void key(int k) {
   }
 }
 static void tick(uint32_t ms) {
+  if (br_tick(ms)) { if (st == S_CATS) { st = S_ITEMS; oi = otop = 0; } else if (st == S_ITEMS) open_obj(); }
   if (hint_ms > 0) hint_ms -= (int)ms;
   if (st == S_VIEW && !paused) { anim += ms / 1000.0; if (cur()->kind == K_CRAFT) spin += ms * .0007; }       /* everything keeps moving */
 }

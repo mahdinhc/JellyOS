@@ -121,9 +121,22 @@ Exam mode turns it off.
 - While visible it redraws about 20 times a second (about 6 asleep), which costs battery on real hardware.
 - `src/face.c` is standalone (needs only `gfx_px` and libm): `face_init`, `face_set`, `face_tick`, `face_draw`.
 
+## What is in Astronomy
+
+- **Constellations (20):** the 12 originals plus Bootes, Virgo, Sagittarius, Aquila, Pegasus, Auriga, Canis Minor and Centaurus. Every notable star is named
+  where it fits (Scorpius shows Antares, Shaula, Sargas, Lesath and Graffias), and the Sky Map draws and names more stars.
+- **Solar System (24):** now with the Moon, Ceres, Callisto, Enceladus, Triton and Charon as turning 3D globes.
+- **Stars and Nebulae (15):** Star Sizes, Binary Star, Exoplanet Transit and Helix Nebula added.
+- **Galaxies (11):** the classic two-armed spirals (Milky Way, Andromeda, Whirlpool, the collision); Triangulum, the Large Magellanic Cloud,
+  Centaurus A and M87 with its jet were added.
+- **Spaceflight (10):** Sputnik 1, Apollo Module, Mars Rover and Parker Probe added.
+
+`make test` includes 600+ checks on the constellation data (`tests/test_astro.c`).
+
 ## Astronomy controls
 
-- **Lists:** UP/DOWN move, OK or EXE opens, a number jumps to that row (rows 1-9 with one digit; with more rows, two digits such as `1` then `3`).
+- **Lists:** UP/DOWN move, OK or EXE opens, a number jumps to that row (rows 1-9 with one digit; with more rows, two digits such as `1` then `3`;
+  a lone `1` in a list of 10 or more opens row 1 after a short pause).
   Every row now shows its number. Example: Astronomy > Galaxies > Andromeda.
 - **3D objects (planets, moons, the Sun, spacecraft):** arrow keys turn and tip them like a 3D graph (Saturn's rings follow), `+` / `-` zoom
   from 0.4x to 2.5x, and `DEL` returns to the starting view. Zoom redraws the object, so detail stays sharp, and zooming out shows a fuller
@@ -152,6 +165,7 @@ Astronomy pictures now move. Press `0` to pause or play.
 Build with `build.bat` (needs MinGW `gcc` and `windres` on the PATH) or `make` under MinGW. `build.bat` lists the same source files as the Makefile;
 `make check` fails if the two ever differ (`make bat-check`).
 
+- **Screen:** in calculator mode the LCD is drawn at its real size and enlarged with nearest-neighbour, so single-pixel detail (stars, dots) stays sharp.
 - **View menu (or right-click):** Calculator (full), Screen only 2x, Screen only 3x, Cycle mode, Center window. The window resizes around its centre and stays on screen.
 - **Shortcuts:** Ctrl+1 / Ctrl+2 / Ctrl+3 switch mode, F9 cycles, Ctrl+L centres, F12 or Ctrl+H shows the shortcut list (Help menu too).
 - **Keyboard:** Home = HOME, `S` / `A` = SHIFT / ALPHA, and shifted functions have letters: `R` cbrt, `Q` x cubed, `!` factorial, `P` pi, `E` e,

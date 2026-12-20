@@ -16,7 +16,7 @@ static void dot(double x, double y) { x = zx(x); y = zy(y); if (x >= 0 && x < 19
 static void line(double a, double b, double c, double d) { gfx_line((int)lround(zx(a)), (int)lround(zy(b)), (int)lround(zx(c)), (int)lround(zy(d)), 0); }
 void art_view(double yaw, double pitch, double zoom) { VYAW = yaw; VPITCH = pitch; ZM = zoom < .2 ? .2 : zoom; }
 static void label(int x, int y, const char *s) { int w = gfx_text_w(&jy_fontS, s); gfx_text(&jy_fontS, (int)lround(zx(x + w / 2.0) - w / 2.0), (int)lround(zy(y + 3) - 3), s, 0); }
-int art_is_globe(int w) { return w <= AP_PLUTO && w != AP_BELT; }
+int art_is_globe(int w) { return (w <= AP_PLUTO && w != AP_BELT) || (w >= AP_MOON && w <= AP_CERES); }
 static void dark(int stars) { gfx_fill(0, 0, 192, 64, 2); seed = 7; if (ZM < 1) stars += (int)((1 - ZM) * 1.6 * stars);                       /* zoomed out: more of the sky shows */
   for (int i = 0; i < stars; i++) { int x = rnd(192), y = 10 + rnd(54); if (i % 6 == 0 && sin(AT * 2.6 + i * 1.7) > .55) continue; gfx_px(x, y, 0); } }
 static void lit(int x, int y, double v) {
@@ -54,7 +54,7 @@ static void lit3(int x, int y, double b) {
   double v = b * 2; int lo = (int)v; if (lo > 1) lo = 1; double fr = v - lo;
   gfx_px(x, y, 2 - (lo + (fr * 16 > BY[(y & 3) * 4 + (x & 3)] ? 1 : 0)));
 }
-enum { G_SUN, G_MERCURY, G_VENUS, G_EARTH, G_MARS, G_JUPITER, G_IO, G_EUROPA, G_GANY, G_SATURN, G_TITAN, G_URANUS, G_NEPTUNE, G_PLUTO, G_MOON };
+enum { G_SUN, G_MERCURY, G_VENUS, G_EARTH, G_MARS, G_JUPITER, G_IO, G_EUROPA, G_GANY, G_SATURN, G_TITAN, G_URANUS, G_NEPTUNE, G_PLUTO, G_MOON, G_LUNAR, G_CALLISTO, G_ENCELADUS, G_TRITON, G_CHARON, G_CERES };
 static double crater(double x, double y, double z, double sc) {                /* >0 inside a crater (0..1 from rim to centre) */
   x *= sc; y *= sc; z *= sc; int cx = (int)floor(x), cy = (int)floor(y), cz = (int)floor(z);
   double dx = x - cx - (.25 + .5 * hv(cx, cy, cz)), dy = y - cy - (.25 + .5 * hv(cy, cz, cx)), dz = z - cz - (.25 + .5 * hv(cz, cx, cy));
@@ -79,6 +79,13 @@ static double albedo(int body, double qx, double qy, double qz, double nz) {
   case G_EUROPA: a = .86 - .14 * fbm(qx * 3, qy * 3, qz * 3); if (fabs(fbm(qx * 6 + 1, qy * 6, qz * 6) - .5) < .028) a = .3; if (fabs(fbm(qx * 4, qy * 4 + 9, qz * 4) - .5) < .02) a = .35; return a;
   case G_GANY: a = fbm(qx * 2.5, qy * 2.5, qz * 2.5) > .55 ? .36 : .66; { double c = crater(qx, qy, qz, 5); if (c > .6) a += .2; } return a;
   case G_TITAN: return .56 + .07 * fbm(qx * 2 + t * .02, qy * 2, qz * 2) + .35 * (1 - nz) * (1 - nz);
+  case G_LUNAR: { a = .66 + .12 * (fbm(qx * 4, qy * 4, qz * 4) - .5); double m = fbm(qx * 1.7 + 1, qy * 1.7, qz * 1.7 + 4); if (m > .55) a = .26 + .12 * (m - .55) * 4;     /* dark seas */
+      double c = crater(qx, qy, qz, 5); if (c > .72) a += .2; else if (c > 0) a *= .86; return a; }
+  case G_CALLISTO: { a = .22 + .16 * fbm(qx * 3, qy * 3, qz * 3); double c = crater(qx, qy, qz, 4.5); if (c > .55) a = .62; else if (c > 0) a += .12; if (crater(qx + 3, qy, qz, 9) > .5) a += .25; return a; }
+  case G_ENCELADUS: { a = .9 - .08 * fbm(qx * 3, qy * 3, qz * 3); if (qy < -.5 && sin(qx * 16 + 3 * fbm(qx * 3, qy * 3, qz * 3)) > .84) a = .48; return a; }
+  case G_TRITON: { a = .68 + .16 * fbm(qx * 3, qy * 3, qz * 3); if (vn(qx * 8, qy * 8, qz * 8) > .62) a -= .15; if (qy < -.35) a += .12; if (qy < -.3 && fbm(qx * 10, qy * 10, qz * 10) > .64) a = .3; return a; }
+  case G_CHARON: { a = .5 + .3 * (fbm(qx * 3, qy * 3, qz * 3) - .5) * 2; double c = crater(qx, qy, qz, 4); if (c > .6) a += .22; else if (c > 0) a *= .85; if (qy > .72) a = .16 + .12 * fbm(qx * 4, qy * 4, qz * 4); return a; }
+  case G_CERES: { a = .28 + .2 * fbm(qx * 4, qy * 4, qz * 4); double c = crater(qx, qy, qz, 5.5); if (c > .7) a *= 1.35; else if (c > 0) a *= .85; double dl = lon - .7, dy = qy - .35; if (dl * dl / .012 + dy * dy / .012 < 1) a = .97; return a; }
   case G_PLUTO: { a = .42 + .33 * fbm(qx * 3, qy * 3, qz * 3); double dl = lon - .5, dy = qy - .1; if (dl * dl / .3 + dy * dy / .2 < 1) a = .94; return a; }
   }
   return .5;
@@ -175,6 +182,14 @@ void art_planet(int which) {
       globe(96, 37, 19, G_SUN, 0, t * .3, 0, 0, 1); for (int y = -20; y <= 20; y++) { double w = 400 - y * y; if (w < 0) continue; int h = (int)sqrt(w); gfx_hline(mx - h, mx + h, my + y, 2); }
       { double d = fabs(dx) / 19.5; cov = d >= 2 ? 0 : d < 1e-6 ? 1 : fmax(0, 1 - d / 2); } if (fabs(fabs(dx) - 18) < 2) for (int i = 0; i < 6; i++) dot(96 + 19 * cos(i * 1.05 + (dx > 0 ? 1.6 : -1.6) + 3.14), 37 + 19 * sin(i * 1.05 + 1.2) * .5);
       { char b[24]; snprintf(b, sizeof b, "%d%% covered", (int)(cov * 100 + .5)); label(2, 12, b); } break; }
+    case AP_MOON: globe(96, 37, 22, G_LUNAR, .1, t * .15, -.62, -.1, .75); break;
+    case AP_CALLISTO: globe(96, 37, 22, G_CALLISTO, .1, t * .5, -.55, -.1, .75); break;
+    case AP_ENCELADUS: { globe(96, 34, 19, G_ENCELADUS, .25, t * 1.2, -.55, -.1, .75);
+      for (int i = 0; i < 70; i++) { double s0 = frac1(hr(i) + t * .6), x0 = 96 + (hr(i + 90) - .5) * 7; if (hr(i + 200) > 1 - s0 * .8) continue;       /* ice geysers at the south pole */
+        dot(x0 + (hr(i + 300) - .5) * s0 * 16, 53 + s0 * 9); } } break;
+    case AP_TRITON: globe(96, 37, 21, G_TRITON, .3, -t * .6, -.6, -.1, .75); break;
+    case AP_CHARON: globe(96, 37, 19, G_CHARON, .1, t * .45, -.55, -.1, .75); break;
+    case AP_CERES: globe(96, 37, 15, G_CERES, .15, t * 1.5, -.6, -.1, .75); break;
     case AP_FIND_POLARIS: { static const int p[8][2] = {{14,48},{36,42},{54,43},{74,45},{80,59},{108,58},{112,39},{168,15}}; double sw = .32 * sin(t * .5), cw = cos(sw), sn = sin(sw); double X[8], Y[8];
       for (int i = 0; i < 8; i++) { double dx = p[i][0] - 168, dy = p[i][1] - 15; X[i] = 168 + dx * cw - dy * sn; Y[i] = 15 + dx * sn + dy * cw; }
       for (int i = 0; i < 6; i++) line(X[i], Y[i], X[i + 1], Y[i + 1]); line(X[3], Y[3], X[6], Y[6]);                       /* the sky turns about Polaris */
@@ -252,6 +267,43 @@ void art_deep(int which) {
       for (int i = 0; i < 60; i++) { double r = 18 + 24 * hr(i), a = hr(i + 70) * 6.2832 + t * 1.6 * pow(20 / r, 1.5), x = r * cos(a), y = r * .23 * sin(a); dot(96 + x * cos(.3) + y * sin(.3), 37 - x * sin(.3) + y * cos(.3)); }
       for (int s = -1; s < 2; s += 2) { for (int i = 10; i < 56; i++) { int j = rnd(3); dot(96 + s * i * .45 + j - 1, 37 - s * i * .5); }
         for (int k = 0; k < 4; k++) { double u = frac1(t * .45 + k * .25), r = 10 + 46 * u; ball(96 + s * r * .45, 37 - s * r * .5, 2 - (u > .6), 0, 0, 1); } } break;
+    case AD_STARSIZES: { static const struct { const char *n; double r; } S[6] = {{"Sun",1},{"Sirius",1.7},{"Arcturus",25},{"Rigel",79},{"Antares",680},{"Betelgeuse",764}};
+      double rp[6], tot = 0; for (int i = 0; i < 6; i++) { rp[i] = 2 + 6.2 * log10(S[i].r); tot += 2 * rp[i] + 6; } double x = (192 - tot + 6) / 2;
+      int end[2] = {-9, -9};                                                                                            /* names alternate above and below, never overlapping */
+      for (int i = 0; i < 6; i++) { x += rp[i]; ball((int)x, 33, (int)rp[i], 0, -.4, .9); int w = gfx_text_w(&jy_fontS, S[i].n), row = i & 1, lx = (int)x - w / 2; if (lx < end[row] + 3) lx = end[row] + 3;
+        gfx_text(&jy_fontS, lx, row ? 11 : 56, S[i].n, 0); end[row] = lx + w; x += rp[i] + 6; } break; }
+    case AD_BINARY: { double M = t * .55, E = kepler(fmod(M, 6.2832), .45), X = 62 * (cos(E) - .45), Y = 62 * sqrt(1 - .45 * .45) * sin(E) * .62;      /* two stars around their common centre */
+      for (int k = 0; k < 120; k++) { double u = k * .0524; double ox = 62 * (cos(u) - .45), oy = 62 * .893 * sin(u) * .62; dot(96 - ox * .33, 37 - oy * .33); dot(96 + ox * .67, 37 + oy * .67); }
+      globe((int)lround(96 - X * .33), (int)lround(37 - Y * .33), 11, G_SUN, 0, t * .3, 0, 0, 1); globe((int)lround(96 + X * .67), (int)lround(37 + Y * .67), 5, G_SUN, 0, t * .5, 0, 0, 1);
+      dot(96, 37); dot(95, 37); dot(97, 37); dot(96, 36); dot(96, 38); break; }
+    case AD_TRANSIT: { double ph = t * .55, px = 54 + 34 * sin(ph), z = cos(ph), d = fabs(px - 54), R = 17, r = 6;                 /* a planet crosses its star: the light dips */
+      globe(54, 36, 17, G_SUN, 0, t * .2, 0, 0, 1);
+      if (z > 0 || d > R + r) { double fx = px, fy = 36 - 2 * cos(ph + .3);
+        for (int y = -6; y <= 6; y++) for (int x = -6; x <= 6; x++) if (x * x + y * y <= 36) { int X = (int)fx + x, Y = (int)fy + y, inside = (X - 54) * (X - 54) + (Y - 36) * (Y - 36) <= 289;
+          if (z > 0 || !inside) gfx_px((int)lround(zx(X)), (int)lround(zy(Y)), x * x + y * y > 25 && !inside ? 0 : 2); } }
+      gfx_hline(112, 188, 52, 0); gfx_vline(112, 14, 52, 0); label(116, 10, "brightness"); label(150, 55, "time");
+      double py0 = -1; for (int k = 0; k <= 70; k++) { double p2 = ph - (70 - k) * .045, x2 = 54 + 34 * sin(p2), z2 = cos(p2), d2 = fabs(x2 - 54), dep = 0;
+        if (z2 > 0 && d2 < R + r) dep = d2 <= R - r ? 1 : (R + r - d2) / (2 * r); double yy = 26 + dep * 9;
+        if (py0 >= 0) gfx_line(112 + k - 1 + 1, (int)py0, 112 + k + 1, (int)yy, 0); py0 = yy; } gfx_fill(112 + 70, (int)py0 - 1, 3, 3, 0); break; }
+    case AD_HELIX: { double k = 1 + .03 * sin(t * 1.3);
+      for (int i = 0; i < 1500; i++) { double a = rnd(628) / 100.0 + t * .02, r = 21 + 8 * rnd(1000) / 1000.0; dot(96 + r * 1.35 * k * cos(a), 37 + r * k * sin(a)); }
+      for (int i = 0; i < 34; i++) { double a = i * 2.399 + t * .05, r = 14 + (hsh(i, 1, 4) & 255) / 255.0 * 6; line(96 + r * 1.35 * cos(a), 37 + r * sin(a), 96 + (r + 3) * 1.35 * cos(a), 37 + (r + 3) * sin(a)); }
+      puff_w = .05; puff(96, 37, 52, 38, 140); puff_w = 0; if (sin(t * 7) > -.5) star(96, 37, 2); else dot(96, 37); break; }
+    case AD_TRIANGULUM: spiral(96, 37, 54, .55, .3, 1700, .26); puff_w = .2; puff(96, 37, 10, 6, 300); puff_w = 0; ball(96, 37, 3, 3, 0, 1);
+      for (int i = 0; i < 20; i++) { double r = .3 + .65 * hr(i), a = (i & 1) * 3.14159 + r * 8 + t * .26, x = r * 54 * cos(a), y = r * 54 * .55 * sin(a);          /* glowing star-forming knots */
+        star((int)lround(96 + x * cos(.3) - y * sin(.3)), (int)lround(37 + x * sin(.3) + y * cos(.3)), i % 5 == 0); } break;
+    case AD_LMC: puff_w = .04; puff(100, 38, 62, 26, 1500); puff(80, 40, 40, 17, 700); puff_w = 0;
+      for (int i = 0; i < 260; i++) { double u = (rnd(1000) - 500) / 500.0, w = (rnd(100) - 50) / 100.0; dot(96 + u * 44 + w * 3, 40 + u * 7 + w * 5); }                       /* the bar */
+      puff_w = .3; puff(58, 24, 9, 6, 300); puff_w = 0; label(46, 12, "Tarantula"); puff(160, 52, 9, 6, 260); label(152, 44, "SMC"); break;
+    case AD_CENA: { puff_w = .02; puff(96, 37, 46, 33, 1800); puff_w = 0;
+      for (int y = 33; y <= 36; y++) gfx_hline(46, 146, y, 2);                                                                                      /* dust lane */
+      for (int s2 = -1; s2 <= 1; s2 += 2) { for (int i = 8; i < 60; i += 2) { double j = (hsh(i, 5, s2 + 2) % 3) - 1; dot(96 + s2 * i * .9 + j * (i / 20), 37 - s2 * i * .35 + j); }
+        for (int k = 0; k < 4; k++) { double u = frac1(t * .3 + k * .25), r = 10 + 46 * u; ball((int)lround(96 + s2 * r * .9), (int)lround(37 - s2 * r * .35), 2 - (u > .6), 0, 0, 1); } }
+      ball(96, 37, 3, 3, 0, 1); break; }
+    case AD_M87: puff_w = .02; puff(84, 42, 44, 34, 2000); puff_w = 0; ball(84, 42, 4, 3, 0, 1);
+      for (int i = 6; i < 90; i++) { double j = (hsh(i, 7, 7) % 3) - 1; dot(84 + i * .95 + j * (i / 25.0), 42 - i * .5 + j); }
+      for (int k = 0; k < 5; k++) { double u = frac1(t * .4 + k * .2), r = 8 + 80 * u; ball((int)lround(84 + r * .95), (int)lround(42 - r * .5), 2 - (u > .55), 0, 0, 1); }
+      label(150, 11, "jet"); break;
   }
 }
 
@@ -278,7 +330,7 @@ void art_sizes(void) {
 
 /* ---- constellations from catalogue positions (RA hours, Dec degrees, magnitude) ---- */
 typedef struct { double ra, dec, mag; } Star;
-typedef struct { const char *bright; int n; Star s[14]; const char *lines; } Con;   /* lines: pairs of letters, a = star 0 */
+typedef struct { const char *bright; int n; Star s[16]; const char *lines; } Con;   /* lines: pairs of letters, a = star 0 */
 static const Con CONS[] = {
  {"Rigel",8,{{5.919,7.41,.5},{5.242,-8.2,.1},{5.419,6.35,1.6},{5.796,-9.67,2.1},{5.679,-1.94,1.8},{5.604,-1.2,1.7},{5.533,-.3,2.2},{5.585,9.93,3.4}},"ahhcaecgefgfedgb"},
  {"Alioth",7,{{11.062,61.75,1.8},{11.031,56.38,2.4},{11.897,53.69,2.4},{12.257,57.03,3.3},{12.9,55.96,1.8},{13.399,54.93,2.2},{13.792,49.31,1.9}},"abbccddadeeffg"},
@@ -290,16 +342,52 @@ static const Con CONS[] = {
  {"Pollux",9,{{7.577,31.89,1.6},{7.755,28.03,1.1},{6.629,16.4,1.9},{6.732,25.13,3},{6.383,22.51,2.9},{6.248,22.51,3.3},{7.335,21.98,3.5},{7.068,20.57,3.8},{7.185,30.25,4.4}},"aiiddeefbgghhcab"},
  {"Aldebaran",8,{{4.599,16.51,.9},{5.438,28.61,1.7},{5.627,21.14,3},{4.478,15.87,3.4},{4.33,15.63,3.7},{4.382,17.54,3.8},{4.477,19.18,3.5},{4.011,12.49,3.4}},"caaddeeffggbeh"},
  {"Sirius",7,{{6.752,-16.72,-1.46},{6.378,-17.96,2},{6.977,-28.97,1.5},{7.14,-26.39,1.8},{7.402,-29.3,2.5},{6.339,-30.06,3},{7.063,-15.63,4.1}},"baaggaaddccfde"},
- {"Antares",14,{{16.091,-19.81,2.6},{16.006,-22.62,2.3},{15.981,-26.11,2.9},{16.49,-26.43,1.1},{16.353,-25.59,2.9},{16.598,-28.22,2.8},{16.836,-34.29,2.3},{16.864,-38.05,3},{16.91,-42.36,3.6},{17.203,-43.24,3.3},{17.622,-43,1.9},{17.793,-40.13,3},{17.708,-39.03,2.4},{17.56,-37.1,1.6}},"abbcbeeddffgghhiijjkkllmmn"},
- {"Acrux",5,{{12.443,-63.1,.8},{12.795,-59.69,1.3},{12.519,-57.11,1.6},{12.252,-58.75,2.8},{12.356,-60.4,3.6}},"acbd"}};
+ {"Antares",15,{{16.091,-19.81,2.6},{16.006,-22.62,2.3},{15.981,-26.11,2.9},{16.49,-26.43,1.1},{16.353,-25.59,2.9},{16.598,-28.22,2.8},{16.836,-34.29,2.3},{16.864,-38.05,3},{16.91,-42.36,3.6},{17.203,-43.24,3.3},{17.622,-43,1.9},{17.793,-40.13,3},{17.708,-39.03,2.4},{17.56,-37.1,1.6},{17.513,-37.3,2.7}},"abbcbeeddffgghhiijjkkllmmnno"},
+ {"Acrux",5,{{12.443,-63.1,.8},{12.795,-59.69,1.3},{12.519,-57.11,1.6},{12.252,-58.75,2.8},{12.356,-60.4,3.6}},"acbd"},
+ {"Arcturus",7,{{14.261,19.18,-.05},{13.912,18.4,2.7},{14.531,30.37,3.6},{14.535,38.31,3},{15.032,40.39,3.5},{15.258,33.31,3.5},{14.75,27.07,2.4}},"abaggffeeddcca"},
+ {"Spica",8,{{13.42,-11.16,1},{12.694,-1.45,2.7},{13.036,10.96,2.8},{13.578,-.6,3.4},{11.845,1.76,3.6},{12.927,3.4,3.4},{14.267,-6,4.1},{14.718,-5.66,3.9}},"cffbbebddadggh"},
+ {"Nunki",9,{{18.403,-34.38,1.85},{18.35,-29.83,2.7},{18.466,-25.42,2.8},{18.762,-26.99,3.2},{18.921,-26.3,2.05},{19.116,-27.67,3.3},{19.044,-29.88,2.6},{18.097,-30.42,3},{18.293,-36.76,3.1}},"abbccddeeffggadgbhai"},
+ {"Altair",8,{{19.846,8.87,.8},{19.771,10.61,2.7},{19.922,6.41,3.7},{19.425,3.11,3.4},{19.09,13.86,3},{20.188,-.82,3.2},{19.104,-4.88,3.4},{19.875,1.01,3.9}},"baacbeaddgchhf"},
+ {"Markab",8,{{23.08,15.21,2.5},{23.063,28.08,2.4},{.14,29.09,2.1},{.22,15.18,2.8},{21.736,9.88,2.4},{22.691,10.83,3.4},{22.717,30.22,2.9},{22.17,6.2,3.5}},"abbccddaaffebgeh"},
+ {"Capella",5,{{5.278,46,.1},{5.992,44.95,1.9},{5.995,37.21,2.6},{5.438,28.61,1.65},{4.95,33.17,2.7}},"abbccddeea"},
+ {"Procyon",2,{{7.655,5.22,.4},{7.453,8.29,2.9}},"ab"},
+ {"Hadar",8,{{14.66,-60.83,0},{14.064,-60.37,.6},{13.665,-53.47,2.3},{13.925,-47.29,2.55},{14.112,-36.37,2.06},{12.692,-48.96,2.2},{13.343,-36.71,2.75},{14.592,-42.16,2.3}},"abbccddecffgdh"}
+};
 
+
+/* named stars, so a constellation can label more than its brightest one: constellation, star letter (a = first), name */
+static const struct { unsigned char c; char s; const char *n; } NM[] = {
+  {0,'a',"Betelgeuse"},{0,'b',"Rigel"},{0,'c',"Bellatrix"},{0,'d',"Saiph"},{0,'f',"Alnilam"},
+  {1,'a',"Dubhe"},{1,'b',"Merak"},{1,'e',"Alioth"},{1,'f',"Mizar"},{1,'g',"Alkaid"},
+  {2,'a',"Polaris"},{2,'e',"Kochab"},
+  {3,'a',"Caph"},{3,'b',"Schedar"},{3,'d',"Ruchbah"},
+  {4,'a',"Deneb"},{4,'b',"Sadr"},{4,'e',"Albireo"},
+  {5,'a',"Vega"},{5,'d',"Sulafat"},
+  {6,'a',"Regulus"},{6,'c',"Algieba"},{6,'i',"Denebola"},
+  {7,'a',"Castor"},{7,'b',"Pollux"},{7,'c',"Alhena"},
+  {8,'a',"Aldebaran"},{8,'b',"Elnath"},
+  {9,'a',"Sirius"},{9,'b',"Mirzam"},{9,'c',"Adhara"},{9,'d',"Wezen"},
+  {10,'d',"Antares"},{10,'n',"Shaula"},{10,'k',"Sargas"},{10,'b',"Dschubba"},{10,'o',"Lesath"},{10,'a',"Graffias"},
+  {11,'a',"Acrux"},{11,'b',"Mimosa"},{11,'c',"Gacrux"},
+  {12,'a',"Arcturus"},{12,'g',"Izar"},{12,'d',"Seginus"},
+  {13,'a',"Spica"},{13,'b',"Porrima"},{13,'c',"Vindemiatrix"},
+  {14,'e',"Nunki"},{14,'a',"Kaus Australis"},{14,'g',"Ascella"},
+  {15,'a',"Altair"},{15,'b',"Tarazed"},
+  {16,'a',"Markab"},{16,'b',"Scheat"},{16,'c',"Alpheratz"},{16,'e',"Enif"},
+  {17,'a',"Capella"},{17,'b',"Menkalinan"},{17,'d',"Elnath"},
+  {18,'a',"Procyon"},{18,'b',"Gomeisa"},
+  {19,'a',"Rigil Kentaurus"},{19,'b',"Hadar"},{19,'e',"Menkent"} };
+int con_names(int c, int i, int *star, const char **name) {
+  for (unsigned k = 0; k < sizeof NM / sizeof *NM; k++) if (NM[k].c == c && i-- == 0) { *star = NM[k].s - 'a'; *name = NM[k].n; return 1; }
+  return 0;
+}
 int con_count(int c) { return CONS[c].n; }
 void con_star(int c, int i, double *ra, double *dec, double *mag) { *ra = CONS[c].s[i].ra; *dec = CONS[c].s[i].dec; *mag = CONS[c].s[i].mag; }
 const char *con_lines(int c) { return CONS[c].lines; }
 void art_constellation(int ci) {
   const Con *c = &CONS[ci];
   dark(40);
-  double v[14][3], m[3] = {0}, X[14], Y[14], x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+  double v[16][3], m[3] = {0}, X[16], Y[16], x0 = 9, x1 = -9, y0 = 9, y1 = -9;
   for (int i = 0; i < c->n; i++) { double a = c->s[i].ra*.261799, d = c->s[i].dec*.0174533;
     v[i][0] = cos(d)*cos(a); v[i][1] = cos(d)*sin(a); v[i][2] = sin(d); for (int k = 0; k < 3; k++) m[k] += v[i][k]; }
   double ra = atan2(m[1],m[0]), de = atan2(m[2], hypot(m[0],m[1]));
@@ -311,17 +399,19 @@ void art_constellation(int ci) {
   for (int i = 0; i < c->n; i++) { X[i] = 96 + (X[i]-(x0+x1)/2)*k; Y[i] = 34 + (Y[i]-(y0+y1)/2)*k; }
   for (const char *l = c->lines; l[0] && l[1]; l += 2) { int a = l[0]-'a', b = l[1]-'a'; double n = hypot(X[b]-X[a], Y[b]-Y[a]);
     for (double t = 5; t < n-4; t += 3) gfx_px(lround(X[a]+(X[b]-X[a])*t/n), lround(Y[a]+(Y[b]-Y[a])*t/n), 0); }
-  int best = 0;
   for (int i = 0; i < c->n; i++) { int x = lround(X[i]), y = lround(Y[i]), r = c->s[i].mag < 1 ? 3 : c->s[i].mag < 2.6 ? 2 : 1;
-    if (c->s[i].mag < c->s[best].mag) best = i;
     for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++) if (a*a+b*b <= r*r+(r>1)) gfx_px(x+a, y+b, 0);
-    
     if (c->s[i].mag < 1) { gfx_px(x-5,y,0); gfx_px(x+5,y,0); gfx_px(x,y-5,0); gfx_px(x,y+5,0); } }
-  if (!strcmp(c->bright,"Polaris")) best = 0;
-  if (!strcmp(c->bright,"Alioth")) best = 4;
-  int w = gfx_text_w(&jy_fontS, c->bright), lx = lround(X[best])+6; if (lx+w > 190) lx = lround(X[best])-6-w;
-  int ly = lround(Y[best])-3; if (ly > 56) ly = 56; if (ly < 10) ly = 10;
-  label(lx, ly, c->bright);
+  /* name every catalogued star that fits, brightest first, and never on top of another name */
+  int order[16], nn = 0, st, rx[16], ry[16], rw[16], np = 0; const char *nm, *names[16];
+  for (int k = 0; con_names(ci, k, &st, &nm) && nn < 16; k++) { order[nn] = st; names[nn] = nm; nn++; }
+  for (int a = 1; a < nn; a++) { int t = order[a]; const char *tn = names[a]; int b = a; while (b && c->s[order[b-1]].mag > c->s[t].mag) { order[b] = order[b-1]; names[b] = names[b-1]; b--; } order[b] = t; names[b] = tn; }
+  for (int k = 0; k < nn; k++) { int i = order[k], x = lround(X[i]), y = lround(Y[i]), r = c->s[i].mag < 1 ? 3 : c->s[i].mag < 2.6 ? 2 : 1, w = gfx_text_w(&jy_fontS, names[k]);
+    static const int DX[4] = {1, -1, 1, -1}, DY[4] = {-3, -3, 4, 4};                      /* right, left, below right, below left */
+    for (int o = 0; o < 4; o++) {
+      int lx = DX[o] > 0 ? x + r + 3 : x - r - 3 - w, ly = y + DY[o] - (DY[o] > 0 ? 0 : 1), ok = lx >= 1 && lx + w <= 190 && ly >= 10 && ly <= 56;
+      for (int p = 0; p < np && ok; p++) if (lx < rx[p] + rw[p] + 2 && rx[p] < lx + w + 2 && abs(ly - ry[p]) < 8) ok = 0;
+      if (ok) { label(lx, ly, names[k]); rx[np] = lx; ry[np] = ly; rw[np] = w; np++; break; } } }
 }
 
 /* ---- spacecraft as shaded 3D models ---- */
@@ -338,6 +428,9 @@ static void tube(int ax, double cx, double cy, double cz, double t0, double t1, 
 }
 static void plate(double x, double y, double z, double ux, double uy, double uz, double vx, double vy, double vz, int kind) {
   double a[3]={x-ux-vx,y-uy-vy,z-uz-vz}, b[3]={x+ux-vx,y+uy-vy,z+uz-vz}, c[3]={x+ux+vx,y+uy+vy,z+uz+vz}, d[3]={x-ux+vx,y-uy+vy,z-uz+vz}; quad(a,b,c,d,kind); }
+static void box(double x, double y, double z, double hx, double hy, double hz, int kind) {
+  plate(x+hx,y,z, 0,hy,0, 0,0,hz, kind); plate(x-hx,y,z, 0,hy,0, 0,0,hz, kind); plate(x,y+hy,z, hx,0,0, 0,0,hz, kind);
+  plate(x,y-hy,z, hx,0,0, 0,0,hz, kind); plate(x,y,z+hz, hx,0,0, 0,hy,0, kind); plate(x,y,z-hz, hx,0,0, 0,hy,0, kind); }
 static void strut(double x0,double y0,double z0,double x1,double y1,double z1) { double a[3]={x0,y0,z0}, b[3]={x1,y1,z1}; quad(a,b,b,a,0); }
 static void model(int k) {            /* x right, y up, z toward viewer */
   nf = 0;
@@ -375,6 +468,25 @@ static void model(int k) {            /* x right, y up, z toward viewer */
     tube(2,0,0,0,-9,-1,8,8,10); strut(0,0,0,0,0,16);
     strut(6,-4,-5,52,-18,-12); strut(6,0,-5,52,-12,-12); for (int i = 1; i < 6; i++) strut(6+i*9,-4-i*2.8,-6-i*1.4, 6+i*9,-i*2.4,-6-i*1.4);
     strut(-6,-3,-5,-30,-14,-8); tube(0,0,-14,-8,-42,-30,3,3,8); strut(-4,6,-5,-28,22,-10); tube(0,0,22,-10,-34,-28,3,3,8); }
+  else if (k == AC_SPUTNIK) {
+    for (int y = -9; y < 9; y += 3) tube(1,0,0,0,y,y+3,sqrt(81.0-y*y),sqrt(fmax(0,81.0-(y+3)*(y+3))),16);                 /* the polished sphere */
+    for (int s = -1; s < 2; s += 2) for (int t = -1; t < 2; t += 2) { strut(-6,s*3,t*3,-44,s*14,t*14); strut(-6,s*3.6,t*2.2,-36,s*10,t*12); }   /* four swept-back antennas */ }
+  else if (k == AC_APOLLO) {
+    tube(1,0,0,0,-14,10,8,8,16); tube(1,0,0,0,10,24,8,2.5,16); tube(1,0,0,0,-26,-14,6.5,3.2,12); tube(1,0,0,0,24,27,2.5,.8,10);
+    tube(1,0,0,0,-9,-7,8.4,8.4,16); tube(1,0,0,0,3,5,8.4,8.4,16);
+    strut(8,-5,0,17,-9,0); plate(19,-10,0, 0,4.5,0, 0,0,4.5, 1);                                                       /* high-gain dish */
+    for (int i = 0; i < 4; i++) { double a = i*1.5708+.78, x = 8.6*cos(a), z = 8.6*sin(a); box(x,-2,z, .9,2.2,.9, 0); } }
+  else if (k == AC_ROVER) {
+    box(0,4,0, 16,4.5,9, 0); box(-2,10,0, 11,1.2,7, 1);                                                                /* body and deck */
+    strut(10,9,0,10,24,0); box(10,26,0, 3,2,5, 0); strut(10,26,5,14,26,7);                                              /* mast and camera head */
+    strut(16,2,6,27,-1,9); strut(27,-1,9,31,-6,7); box(32,-7,6, 2.2,2.2,2.2, 0);                                        /* arm */
+    tube(0,-23,6,0,-6,6,2.4,2.4,8);                                                                                     /* power unit */
+    for (int i = -1; i <= 1; i++) for (int s = -1; s < 2; s += 2) { double x = i*14; tube(2,x,-4,s*16,-2,2,5,5,10); strut(x,-4,s*16,x*.6,1,s*9); } }
+  else if (k == AC_PARKER) {
+    tube(1,0,0,0,12,15,17,17,22); tube(1,0,0,0,15,17,15,12,18);                                                           /* heat shield */
+    tube(1,0,0,0,-14,12,3.5,9,14); tube(1,0,0,0,-20,-14,1.5,3.5,10);
+    plate(-17,-6,0, 8,0,0, 0,0,3.2, 1); plate(17,-6,0, 8,0,0, 0,0,3.2, 1);                                                /* small solar wings */
+    strut(4,-10,0,26,-24,0); strut(-4,-10,0,-22,-20,3); tube(1,6,-5,8,-4,0,2,2,8); }
 }
 static double NR[600][3];
 static int same(const double *a, const double *b) { return fabs(a[0]-b[0]) + fabs(a[1]-b[1]) + fabs(a[2]-b[2]) < 1e-6; }

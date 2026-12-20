@@ -22,7 +22,10 @@ static const char *pretty(int id) {   /* "07_lorenz" -> "Lorenz" */
 static const char *group_name(int i) { return TITLE[i]; }
 static const char *item_name(int i) { return pretty(ids[g][i]); }
 static void show(void) { st = P_VIEW; label_ms = 2500; cached = -1; }
-static void tick(uint32_t ms) { if (label_ms > 0) label_ms -= (int)ms; }
+static void tick(uint32_t ms) {
+  if (label_ms > 0) label_ms -= (int)ms;
+  if (br_tick(ms)) { if (st == P_GROUPS) { st = P_ITEMS; itop = 0; } else if (st == P_ITEMS) show(); }
+}
 static void enter(void) { build(); g_xtick = tick; st = P_GROUPS; }
 static void key(int k) {
   int up = k == JK_BACK || k == JK_AC;
