@@ -3,7 +3,7 @@ CC := gcc
 endif
 CC ?= gcc
 CFLAGS ?= -O2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-unused-function
-CORE = src/gfx.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c src/layout.c src/editor.c src/calc.c src/ui.c src/qr.c src/font_data.c src/app_calc.c src/grid.c src/app_stat.c src/widgets.c src/app_dist.c src/app_table.c src/app_eq.c src/app_sheet.c src/app_mat.c src/app_misc.c src/xapp.c src/app_graph.c src/app_lin.c src/scenes.c src/app_patterns.c src/browse.c src/app_astro.c src/astro_art.c src/app_theories.c src/th_text.c src/th_string.c src/th_time.c src/th_travel.c src/th_einstein.c src/th_euclid.c src/th_dims.c src/app_sys.c src/app_prog.c src/face.c src/avatar.c src/mscenes.c
+CORE = src/gfx.c src/num.c src/expr.c src/tables.c src/mathx.c src/mem.c src/layout.c src/editor.c src/calc.c src/ui.c src/qr.c src/font_data.c src/app_calc.c src/grid.c src/app_stat.c src/widgets.c src/app_dist.c src/app_table.c src/app_eq.c src/app_sheet.c src/app_mat.c src/app_misc.c src/xapp.c src/app_graph.c src/app_lin.c src/scenes.c src/app_patterns.c src/browse.c src/app_astro.c src/astro_art.c src/app_theories.c src/th_text.c src/th_string.c src/th_time.c src/th_travel.c src/th_einstein.c src/th_euclid.c src/th_dims.c src/app_sys.c src/app_prog.c src/app_logic.c src/app_mol.c src/face.c src/avatar.c src/mscenes.c
 ifeq ($(OS),Windows_NT)
 all: jelly-emu.exe
 else
@@ -26,9 +26,11 @@ test: tests/test_core.c $(CORE)
 	$(CC) -O1 -g $(CFLAGS) -o test_browse tests/test_browse.c $(CORE) -lm && ./test_browse
 	$(CC) -O1 -g $(CFLAGS) -o test_astro tests/test_astro.c $(CORE) -lm && ./test_astro
 	$(CC) -O1 -g $(CFLAGS) -o test_theories tests/test_theories.c $(CORE) -lm && ./test_theories
+	$(CC) -O1 -g $(CFLAGS) -o test_logic tests/test_logic.c $(filter-out src/app_logic.c,$(CORE)) -lm && ./test_logic
+	$(CC) -O1 -g $(CFLAGS) -o test_mol tests/test_mol.c $(filter-out src/app_mol.c,$(CORE)) -lm && ./test_mol
 clean:
 	rm -f bench fuzz
-	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core test_browse test_astro test_theories bench fuzz
+	rm -f src/*.o emu/*.res libjelly.a jelly-shot jelly-emu jelly-emu.exe test_core test_browse test_astro test_theories test_logic test_mol bench fuzz
 
 # ---- extra targets ----
 gallery: jelly-shot

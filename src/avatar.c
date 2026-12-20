@@ -8,7 +8,7 @@
 #include <stdlib.h>
 
 static face F;
-static int started, off, visible, held;
+static int started, visible, held;
 static float px = 96, py = 34, ps = 1.7f, tx = 96, ty = 34, ts = 1.7f;
 static uint32_t acc, react, age;                 /* age: ms since this result appeared */
 
@@ -160,7 +160,7 @@ static box home_spot(void) {                      /* bottom-left if free, else t
 }
 
 static void start(void) { if (!started) { face_init(&F, FM_HAPPY, 7); started = 1; } }
-void avatar_toggle(void) { off = !off; }
+void avatar_toggle(void) { M.st.avatar = !M.st.avatar; }
 void avatar_hide(int error) { visible = 0; held = error; }
 static void draw_face(float x, float y, float s) {
   tx = x; ty = y; ts = s;
@@ -169,7 +169,7 @@ static void draw_face(float x, float y, float s) {
 }
 
 void avatar_calc(const calcscr *c) {
-  if (off || held || g_exam) return;              /* the error screen has its own face; exam mode has none */
+  if (!M.st.avatar || held || g_exam) return;              /* the error screen has its own face; exam mode has none */
   start();
   int idle = g_idle_ms > 20000, empty = !c->shown && c->ed.n == 0, scene = 0;
   if (c->shown) { uint32_t h = hash(c); if (h != seen) { seen = h; react_to(c, h); } } else seen = 0;
@@ -197,7 +197,7 @@ void avatar_calc(const calcscr *c) {
 }
 
 void avatar_error(int err) {
-  if (off || g_exam) return;
+  if (!M.st.avatar || g_exam) return;
   start(); face_talk(&F, 0); face_look_free(&F);
   int m = err == E_MATH ? FM_DIZZY : err == E_SYNTAX ? FM_NERVOUS : err == E_STACK || err == E_MEM ? FM_KO : err == E_TIME ? FM_SLEEPY : FM_CRYING;
   face_set(&F, m);
@@ -207,7 +207,7 @@ void avatar_error(int err) {
 int avatar_tick(uint32_t ms) {
   react = g_idle_ms < 700 ? g_idle_ms : 700;
   age += ms;
-  if (off || !started || !visible) return 0;
+  if (!M.st.avatar || !started || !visible) return 0;
   acc += ms;
   uint32_t step = F.mood == FM_SLEEPY && F.tr >= F.dur ? 160 : 50;                 /* save power when asleep */
   if (acc < step) return 0;

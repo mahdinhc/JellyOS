@@ -15,6 +15,7 @@ typedef struct { const char *name; const obj *o; int n; } cat;
 #define PL(n, a, ...) { n, K_PIC, a, art_planet, { __VA_ARGS__ }, 0 }
 #define DP(n, a, ...) { n, K_PIC, a, art_deep, { __VA_ARGS__ }, 0 }
 #define CN(n, a, ...) { n, K_PIC, a, art_constellation, { __VA_ARGS__ }, 0 }
+#define SD(n, a, ...) { n, K_PIC, a, art_shaula3d, { __VA_ARGS__ }, 0 }
 #define CR(n, a, ...) { n, K_CRAFT, a, NULL, { __VA_ARGS__ }, 0 }
 #define TOOL(n, k, c) { n, k, 0, NULL, { NULL }, c }
 enum { C_KEPLER, C_ESCAPE, C_LIGHT_KM, C_LIGHT_LY };
@@ -91,6 +92,14 @@ static const obj STARS[] = {
   DP("Pulsar", AD_PULSAR, "What|neutron star", "Width|about 20 km", "Spin|very fast", "Beams|sweep like a lamp"),
   DP("Black Hole", AD_BLACKHOLE, "Gravity|traps light", "Edge|event horizon", "Our galaxy's|Sagittarius A*", "Its mass|4 million Suns"),
 };
+static const obj SHAULA[] = {
+  DP("Shaula", AD_SHAULA, "Also|Lambda Scorpii", "Name means|the raised tail", "Rank|2nd in Scorpius", "Distance|about 570 ly", "Type|blue subgiant star"),
+  SD("Shaula 3D", AS_STAR, "Spin|about 3.4 days", "Speed|150+ km/s", "Radius|about 6 to 9 Suns", "Heat|about 25,000 K", "Pulses|a Beta Cephei star"),
+  DP("Cat's Eyes", AD_CATSEYES, "Stars|Shaula and Lesath", "Seen as|a cat's eyes pair", "Apart|about half a degree", "Truth|only a line-of-sight pair"),
+  SD("Cat's Eyes 3D", AS_EYES, "Shaula|about 570 ly", "Lesath|about 580 ly", "Gap|roughly 5 to 8 ly", "From Earth|they look close", "Turn it|to see the depth"),
+  DP("Shaula Triple", AD_SHAULA3, "What|a triple star system", "Inner pair|orbits in 5.95 days", "Main star|10 to 15 Suns", "Age|10 to 13 million years", "Future|may go supernova"),
+  SD("Shaula Orbits 3D", AS_ORBITS, "Inner pair|orbits in 5.95 days", "Orbit|slightly oval", "Companion|farther out", "Picture|schematic, tilts made up"),
+};
 static const obj GAL[] = {
   DP("Milky Way", AD_MILKYWAY, "What|our galaxy", "Type|barred spiral", "Stars|100-400 billion", "Width|about 100,000 ly"),
   DP("Milky Way Side", AD_MW_SIDE, "Shape|thin disc", "Middle|central bulge", "Sun from core|26,000 ly"),
@@ -122,7 +131,7 @@ static const obj CALC[] = {
 };
 #define LEN(a) (int)(sizeof a / sizeof *a)
 #define CAT(n, a) { n, a, LEN(a) }
-static const cat CATS[] = { CAT("Sky & Moon", SKY), CAT("Solar System", SOL), CAT("Constellations", CONSTEL), CAT("Stars & Nebulae", STARS),
+static const cat CATS[] = { CAT("Sky & Moon", SKY), CAT("Solar System", SOL), CAT("Constellations", CONSTEL), CAT("Stars & Nebulae", STARS), CAT("Shaula", SHAULA),
   CAT("Galaxies", GAL), CAT("Spaceflight", CRAFT), CAT("Calculators", CALC) };
 #define NCAT LEN(CATS)
 
@@ -284,7 +293,7 @@ static void weight_view(void) {
   }
 }
 /* 3D objects (planets, spacecraft) can be turned and zoomed; flat scenes (nebulae, galaxies, orbit maps, diagrams, charts) stay as drawn */
-static int is3d(const obj *o) { return o->kind == K_CRAFT || (o->kind == K_PIC && o->art == art_planet && art_is_globe(o->arg)); }
+static int is3d(const obj *o) { return o->kind == K_CRAFT || (o->kind == K_PIC && o->art == art_planet && art_is_globe(o->arg)) || (o->kind == K_PIC && o->art == art_shaula3d); }
 static void view(void) {
   const obj *o = cur();
   g_fullscreen = 1; gfx_clear(); art_time(anim);

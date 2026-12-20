@@ -1,4 +1,4 @@
-/* JellyOS extra apps built on one form+results engine: Number, Science, Hyp. Test, Calculus.
+/* JellyOS extra apps built on one form+results engine: Number, Hyp. Test, Calculus.
    Each app is a list of tools; a tool has labelled numeric inputs and a run() that fills a result list. */
 #include "core.h"
 #include <stdio.h>
@@ -96,38 +96,6 @@ static const xtool NUM_T[] = {
   { "Euler phi", 1, { "n" }, { 36 }, t_phi }, { "Divisors", 1, { "n" }, { 360 }, t_divs } };
 static const xgroup NUM_G = { "Number", NUM_T, 6, 0 };
 XAPP(num, NUM_G)
-
-/* ---- science / engineering / finance ---- */
-#define GRAV 9.80665
-static int t_ke(const double *in, resview *rv) { R(rv, "E (J) =", 0.5 * in[0] * in[1] * in[1]); R(rv, "p (kg m/s) =", in[0] * in[1]); return 0; }
-static int t_pe(const double *in, resview *rv) { R(rv, "E (J) =", in[0] * GRAV * in[1]); return 0; }
-static int t_fall(const double *in, resview *rv) { if (in[0] < 0) return E_ARG; double t = sqrt(2 * in[0] / GRAV); R(rv, "t (s) =", t); R(rv, "v (m/s) =", GRAV * t); return 0; }
-static int t_proj(const double *in, resview *rv) { double a = in[1] * M_PI / 180, v = in[0]; double t = 2 * v * sin(a) / GRAV;
-  R(rv, "Time (s) =", t); R(rv, "Range (m) =", v * v * sin(2 * a) / GRAV); R(rv, "Max height =", v * v * sin(a) * sin(a) / (2 * GRAV)); return 0; }
-static int t_ohm(const double *in, resview *rv) { if (in[1] == 0) return E_MATH; R(rv, "R (ohm) =", in[0] / in[1]); R(rv, "P (W) =", in[0] * in[1]); return 0; }
-static int t_pend(const double *in, resview *rv) { if (in[0] <= 0) return E_ARG; double T = 2 * M_PI * sqrt(in[0] / GRAV); R(rv, "T (s) =", T); R(rv, "f (Hz) =", 1 / T); return 0; }
-static int t_wave(const double *in, resview *rv) { R(rv, "v (m/s) =", in[0] * in[1]); return 0; }
-static int t_res2(const double *in, resview *rv) { R(rv, "Series =", in[0] + in[1]); if (in[0] + in[1] == 0) return E_MATH; R(rv, "Parallel =", in[0] * in[1] / (in[0] + in[1])); return 0; }
-static int t_rc(const double *in, resview *rv) { double tau = in[0] * in[1]; if (tau <= 0) return E_ARG; R(rv, "tau (s) =", tau); R(rv, "fc (Hz) =", 1 / (2 * M_PI * tau)); R(rv, "t to 99% (s) =", tau * log(100)); return 0; }
-static int t_div(const double *in, resview *rv) { if (in[1] + in[2] == 0) return E_MATH; R(rv, "Vout =", in[0] * in[2] / (in[1] + in[2])); R(rv, "I =", in[0] / (in[1] + in[2])); return 0; }
-static int t_color(const double *in, resview *rv) {
-  static const char *C[] = { "Black", "Brown", "Red", "Orange", "Yellow", "Green", "Blue", "Violet", "Grey", "White" };
-  double v = in[0]; if (v < 1 || v > 9.9e10) return E_ARG; int e = (int)floor(log10(v)) - 1; double m = v / pow(10, e); int d = (int)lround(m); if (d >= 100) { d = 10; e++; }
-  if (e < -2) return E_ARG; int d1 = d / 10, d2 = d % 10; char b[48]; snprintf(b, sizeof b, "%s", C[d1]); RT(rv, "Band 1", b); snprintf(b, sizeof b, "%s", C[d2]); RT(rv, "Band 2", b);
-  RT(rv, "Band 3 (x)", e == -1 ? "Gold" : e == -2 ? "Silver" : C[e > 9 ? 9 : e]); RT(rv, "Band 4", "Gold (5%)"); return 0; }
-static int t_loan(const double *in, resview *rv) { double P = in[0], r = in[1] / 1200, n = in[2]; if (n < 1 || P < 0) return E_ARG;
-  double pay = r == 0 ? P / n : P * r / (1 - pow(1 + r, -n)); R(rv, "Payment =", round(pay * 100) / 100); R(rv, "Total paid =", round(pay * n * 100) / 100); R(rv, "Interest =", round((pay * n - P) * 100) / 100); return 0; }
-static int t_comp(const double *in, resview *rv) { double P = in[0], r = in[1] / 100, y = in[2], k = in[3]; if (k < 1) return E_ARG;
-  double T = P * pow(1 + r / k, k * y); R(rv, "Total =", round(T * 100) / 100); R(rv, "Interest =", round((T - P) * 100) / 100); return 0; }
-static const xtool SCI_T[] = {
-  { "Kinetic Energy", 2, { "m (kg)", "v (m/s)" }, { 2, 3 }, t_ke }, { "Potential Energy", 2, { "m (kg)", "h (m)" }, { 2, 10 }, t_pe },
-  { "Free Fall", 1, { "h (m)" }, { 20 }, t_fall }, { "Projectile", 2, { "v0 (m/s)", "angle(deg)" }, { 20, 45 }, t_proj },
-  { "Ohm's Law", 2, { "V", "I" }, { 12, 0.5 }, t_ohm }, { "Pendulum", 1, { "L (m)" }, { 1 }, t_pend }, { "Wave", 2, { "f (Hz)", "lambda (m)" }, { 440, 0.78 }, t_wave },
-  { "Resistors R1,R2", 2, { "R1", "R2" }, { 100, 220 }, t_res2 }, { "Resistor Color", 1, { "R (ohm)" }, { 4700 }, t_color },
-  { "RC Constant", 2, { "R (ohm)", "C (F)" }, { 10000, 0.0001 }, t_rc }, { "Divider", 3, { "Vin", "R1", "R2" }, { 12, 10000, 4700 }, t_div },
-  { "Loan", 3, { "Amount", "Rate %/yr", "Months" }, { 10000, 12, 12 }, t_loan }, { "Compound", 4, { "Principal", "Rate %/yr", "Years", "Per year" }, { 1000, 5, 10, 1 }, t_comp } };
-static const xgroup SCI_G = { "Science", SCI_T, 13, 0 };
-XAPP(sci, SCI_G)
 
 /* ---- special functions + hypothesis tests ---- */
 static double betacf(double a, double b, double x) { double qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (fabs(d) < 1e-300) d = 1e-300; d = 1 / d; double h = d;

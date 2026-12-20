@@ -43,26 +43,28 @@ The status bar on HOME names the group of the selected app.
 | Group | Apps |
 |---|---|
 | Core maths | Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio, Math Box |
-| Advanced maths | Graph, Graph 3D, Calculus, Number, Hyp. Test |
-| Science & art | Science, Astronomy, Patterns, Theories |
+| Advanced maths | Graph, Graph 3D, Calculus, Number, Hyp. Test, Logic |
+| Science & art | Molecules, Astronomy, Patterns, Theories |
 | Tools | Program, System |
 
 One tool, one place: Linear Algebra (RREF, eigen, LU, QR, tensor) opens from Matrix > TOOLS and works on the same MatA-D; FFT and Spline are in Calculus; Cosmos, Astro and Sky Map are all inside Astronomy; Fractals and Wonders are both in Patterns; string theory, time, Einstein, Euclid and dimensions are all in Theories.
 
 ## Extra apps (from the ideas archive)
-Games, chemistry and biology ideas were left out on purpose. Everything below is a working feature, not a picture. Exam mode locks every app from Graph onward (System stays open).
+Games and biology ideas were left out on purpose. Everything below is a working feature, not a picture. Exam mode locks every app from Graph onward (System stays open).
 
 | App | What it does |
 |---|---|
-| Graph / Graph 3D | f(x), g(x) plot with trace, pan, zoom, root, intersect, min/max, dy/dx, integral; z=f(x,y) with hidden lines, trace, tangent plane, contour, slice, gradient; parametric curve and surface, vector field, implicit surface |
+| Graph | four functions Y1-Y4 (each can be hidden), function, parametric x(t),y(t) and polar r(θ) modes; trace across curves, pan, zoom in/out, standard / trig / square / fit-height views, window editor, go-to x; analysis: root, y-intercept, min, max, intersect, dy/dx, d²y/dx², integral (shaded), tangent line with equation, table of values; f' curve overlay, grid, axis labels |
+| Graph 3D | z=f(x,y) with hidden lines, trace and go-to (x,y), tangent plane, contour, slice (y or x const), max, min, critical point (min / max / saddle), partials, gradient, volume; parametric curve and surface with editable parameter ranges, spherical r(u,v), vector field, implicit surface; axis labels, view presets, mesh quality, auto-spin (EXE) |
 | Calculus | limit, derivative, integral, Taylor series, ODE y'=f(x,y) (RK4), gradient, div/curl, polynomial multiply and factor, 8-sample FFT, cubic spline; uses f(x)/g(x) |
 | Number | GCD/LCM, primality + factorisation + next/previous prime, power mod, modular inverse, Euler phi, divisor count/sum |
 | Hyp. Test | t-test (1 and 2 sample), chi-square fit, confidence interval, t and chi-square distributions, inverse t |
-| Science | kinetic/potential energy, free fall, projectile, Ohm, pendulum, wave, resistors, resistor colour code, RC, voltage divider, loan, compound interest |
+| Logic | Boolean expression in A-D (! ' & * | + ^ and brackets) entered from a symbol strip: truth table, minimal SOP and POS, K-map with the groups outlined, minterms / maxterms, all seven gates with live inputs, 4-bit adder with carry chain, D / T / JK / SR flip-flop timing with editable inputs, equivalence check of two expressions, presets |
+| Molecules | 47 molecules (water to caffeine, aspirin, glucose, ibuprofen) plus SMILES entry and 6 saved slots: rotating 3D ball-and-stick model (depth-shaded, auto-spin, zoom), textbook skeletal structure with optional hydrogens, info page (formula, molar mass, atoms, bonds, rings, unsaturation, mass % per element) |
 | Astronomy | 7 categories, 63 pictures and tools (below) |
 | Patterns | 31 full-screen pictures: 14 fractals (Life, Mandelbrot, Lorenz ...) and 17 maths wonders (Pascal, golden spiral, tesseract, 3D tree ...) |
 | Theories | 6 sets, 96 pictures with three fact lines each: string theory, time, time travel, Einstein, Euclid, dimensions (below) |
-| Program | 3 programs of up to 20 statements: A=expr, FOR/NEXT, IF..GOTO, GOTO, PRINT, INPUT, END |
+| Program | 6 programs of up to 60 statements, saved with the memory image. A=expr, A=Int(expr), INPUT, PRINT, TEXT, CLS, PAUSE, PLOT x,y, ClrG, FOR/NEXT with STEP, WHILE/WEND, IF/ELSE/END IF (conditions use = ≠ < > ≤ ≥), Lbl/Goto/Gosub/Return, END. Expressions are drawn in natural maths form; blocks are indented. Run, step through, check syntax (reports the line), variable watch, edit any line, copy / paste / move / delete, rename, 7 example programs |
 | System | stopwatch with laps, battery, power, save, USB, exam mode (code 1234 unlocks), memory info, credits |
 
 ### Astronomy
@@ -88,7 +90,8 @@ Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message 
   precision (values are doubles, about 15-16 digits), Distribution "Time Out" (its loops always terminate here). "Time Out" is raised by
   integration that fails to converge; "Not Defined" by undefined f(x)/g(x) and undimensioned matrices/vectors.
 * From the ideas archive, not done: symbolic derivative (only the numeric one), "lower memory use", the "unlock" egg (it belongs to the skipped games).
-* Programs, exam mode and the extra apps (except MatA-D) keep their data in RAM only; they are not part of the persistent memory image.
+* Programs and the saved molecules are part of the persistent memory image; exam mode, Graph Y3/Y4 and the other extra apps (except MatA-D) keep their data in RAM only.
+* Avatar: off by default; turn it on in SETTINGS > System Settings > Avatar. The Science app was removed.
 * Graph and Graph 3D evaluate in radians; Calculus follows the calculator's angle unit.
 * Hardware hooks (`jy_host_battery`, `jy_host_flush`, `jy_host_usb`, `jy_host_backlight` in `include/jelly.h`) may be left NULL; the System app then reports "unknown" / "not connected".
 * Equation: Complex Roots On/Off (TOOLS), quadratic Min/Max coordinates and cubic local extrema are implemented from the manual text.
@@ -137,7 +140,7 @@ Exam mode turns it off.
   (about 1 in 10, `NEW_ONE_IN` in `src/avatar.c`).
 - 25 math animations (`src/mscenes.c`), including 5 for pi, 3 for e, 3 for the golden ratio, 3 for surds and one for Euler's identity.
   Repeating a result steps to the next variant; an unchanged screen also advances every 7 s.
-- Sleeps after 20 s. TOOLS > Avatar on/off in Calculate turns it off (until restart).
+- Sleeps after 20 s. Off by default; SETTINGS > System Settings > Avatar turns it on or off (saved with the settings).
 - While visible it redraws about 20 times a second (about 6 asleep), which costs battery on real hardware.
 - `src/face.c` is standalone (needs only `gfx_px` and libm): `face_init`, `face_set`, `face_tick`, `face_draw`.
 
@@ -147,6 +150,7 @@ Exam mode turns it off.
   where it fits (Scorpius shows Antares, Shaula, Sargas, Lesath and Graffias), and the Sky Map draws and names more stars.
 - **Solar System (24):** now with the Moon, Ceres, Callisto, Enceladus, Triton and Charon as turning 3D globes.
 - **Stars and Nebulae (15):** Star Sizes, Binary Star, Exoplanet Transit and Helix Nebula added.
+- **Shaula (6):** a dedicated segment for the Scorpion's stinger star (Lambda Scorpii): the star (it swells and shrinks, being a Beta Cephei variable), the Cat's Eyes pair with Lesath, and its triple-star system with the 5.95 day inner orbit. Three of them are **3D**: a turning, shaded Shaula star, a tilted-orbit view of the triple system (schematic) and a Shaula + Lesath depth view (turn it to see they only look close from Earth). Arrows turn, + and - zoom, DEL resets.
 - **Galaxies (11):** the classic two-armed spirals (Milky Way, Andromeda, Whirlpool, the collision); Triangulum, the Large Magellanic Cloud,
   Centaurus A and M87 with its jet were added.
 - **Spaceflight (10):** Sputnik 1, Apollo Module, Mars Rover and Parker Probe added.

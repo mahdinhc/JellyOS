@@ -57,7 +57,7 @@ typedef struct {
 /* ===================== settings & memory ===================== */
 typedef struct {
   uint8_t io, angle, fmt, fmt_n, eng_sym, frac_mixed, cplx_polar,
-          dec_comma, dig_sep, ml_small, qr_ver, auto_off, contrast, compact;
+          dec_comma, dig_sep, ml_small, qr_ver, auto_off, contrast, compact, avatar;
 } jy_settings;
 enum { IO_MM, IO_MD, IO_LL, IO_LD };
 enum { FMT_NORM, FMT_FIX, FMT_SCI };
@@ -156,8 +156,8 @@ const char *jy_stat_name(int idx);
 enum { SC_HOME, SC_APP };
 /* HOME order, grouped by subject. Apps from APP_HOME on have no HOME tile (opened from inside another app). */
 enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX, APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX,
-       APP_GRAPH, APP_G3D, APP_CAL, APP_NUM, APP_TST,
-       APP_SCI, APP_AST, APP_PATT, APP_THEO,
+       APP_GRAPH, APP_G3D, APP_CAL, APP_NUM, APP_TST, APP_LOGIC,
+       APP_MOL, APP_AST, APP_PATT, APP_THEO,
        APP_PROG, APP_SYS,
        APP_HOME, APP_LIN = APP_HOME, APP_COUNT };
 extern const char *const APP_NAME[];
@@ -223,7 +223,7 @@ typedef struct {
 extern const appvt *APPS[APP_COUNT];
 extern int  g_menu_cb;
 extern const appvt app_calc, app_stat, app_dist, app_sheet, app_table, app_eq, app_ineq, app_cplx,
-                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_theo, app_sys, app_prog;
+                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_logic, app_mol, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_theo, app_sys, app_prog;
 extern const char *g_egg;                  /* Easter-egg hint shown under a result */
 extern int g_fullscreen, g_exam;                    /* scene apps hide the status bar */
 double xfev(const tok *t, int n, double x, double y, double z);   /* evaluate tokens with x,y,z set, in radians */
@@ -311,4 +311,12 @@ void rv_add_text(resview *r, const char *label, const char *text);
 void rv_add_toks(resview *r, const char *label, const tok *t, int n);
 void rv_draw(resview *r);
 bool rv_key(resview *r, int key);
+/* palette text entry: choose symbols from a strip (used by Logic, Molecules, Program for text) */
+typedef struct { char s[64]; int n, sel, maxn; const char *const *pal; int np; int digits; } ptext;
+void pt_init(ptext *p, const char *const *pal, int np, const char *init, int maxn, int digits);
+int  pt_key(ptext *p, int key);        /* 1 accepted (EXE), -1 cancelled (BACK), 0 otherwise */
+void pt_draw(ptext *p, int y0);        /* text (2 lines) from y0, palette strip at the bottom */
+/* program persistence (app_prog.c) and user molecules (app_mol.c) are saved after the main memory image */
+size_t prog_persist_size(void); void prog_persist_save(void *b); void prog_persist_load(const void *b);
+size_t mol_persist_size(void);  void mol_persist_save(void *b);  void mol_persist_load(const void *b);
 #endif

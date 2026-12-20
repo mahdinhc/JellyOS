@@ -206,6 +206,94 @@ void art_planet(int which) {
 
 /* ---- stars, nebulae and galaxies ---- */
 static double smooth(double u) { return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); }
+static void tag(int x, int y, const char *s) { int w = gfx_text_w(&jy_fontS, s); gfx_fill(x - 1, y - 1, w + 2, 8, 2); label(x, y, s); }     /* a name on a dark patch, readable over the Milky Way */
+/* ---- Shaula (Lambda Scorpii) segment: a glowing blue star with diffraction spikes ---- */
+static void glow(int cx, int cy, double R, double peak) {
+  for (int y = -(int)R; y <= (int)R; y++) for (int x = -(int)R; x <= (int)R; x++) { double d = sqrt((double)(x * x + y * y)) / R; if (d >= 1) continue; double v = peak * (1 - d) * (1 - d); lit(cx + x, cy + y, v); }
+}
+static void bright_star(int cx, int cy, double r, double halo, int spike) {
+  glow(cx, cy, halo, 1.0);
+  for (int y = -(int)r; y <= (int)r; y++) for (int x = -(int)r; x <= (int)r; x++) if (x * x + y * y <= r * r) gfx_px(cx + x, cy + y, 0);
+  gfx_hline(cx - spike, cx + spike, cy, 0); gfx_vline(cx, cy - spike, cy + spike, 0);
+  gfx_hline(cx - spike / 2, cx + spike / 2, cy - 1, 0); gfx_hline(cx - spike / 2, cx + spike / 2, cy + 1, 0);
+  gfx_vline(cx - 1, cy - spike / 2, cy + spike / 2, 0); gfx_vline(cx + 1, cy - spike / 2, cy + spike / 2, 0);
+}
+/* ---- Shaula in 3D. The view comes from art_view(): yaw turns the scene about the vertical axis, pitch tips it, zoom scales it.
+   World axes: x right, y away from the viewer, z up. ---- */
+static void view_rot(double x, double y, double z, double yaw, double pit, double *ox, double *oy, double *oz) {
+  double x1 = x * cos(yaw) - y * sin(yaw), y1 = x * sin(yaw) + y * cos(yaw);
+  *ox = x1; *oy = y1 * cos(pit) - z * sin(pit); *oz = y1 * sin(pit) + z * cos(pit);
+}
+static void view_unrot(double x, double y, double z, double yaw, double pit, double *ox, double *oy, double *oz) {
+  double y1 = y * cos(pit) + z * sin(pit), z1 = -y * sin(pit) + z * cos(pit);
+  *ox = x * cos(yaw) + y1 * sin(yaw); *oy = -x * sin(yaw) + y1 * cos(yaw); *oz = z1;
+}
+static void tag3(int x, int y, const char *s) { int w = gfx_text_w(&jy_fontS, s); if (x + w > 190) x = 190 - w; if (x < 1) x = 1; if (y < 10) y = 10; if (y > 52) y = 52;
+  gfx_fill(x - 1, y - 1, w + 2, 8, 2); gfx_text(&jy_fontS, x, y, s, 0); }
+static void spot3(int x, int y, int r, double halo, int spike) { if (x < -40 || x > 232 || y < -20 || y > 84) return; bright_star(x, y, r, halo, spike); }
+
+/* the star itself: a turning, slightly flattened ball. Poles run hotter (gravity darkening), the edge is dimmer, the surface boils */
+static void star3d(double t) {
+  double R = 21 * ZM * (1 + .035 * sin(t * 2.4)), f = .86, yw = VYAW, pit = VPITCH; int cx = 96, cy = 37, h = (int)R + 1;
+  glow(cx, cy, R + 13, .5);
+  double dx, dy, dz; view_unrot(0, 1, 0, yw, pit, &dx, &dy, &dz);
+  for (int py = -h; py <= h; py++) for (int px = -h; px <= h; px++) {
+    double ox, oy, oz; view_unrot(px / R, -3, -py / R, yw, pit, &ox, &oy, &oz);
+    double A = dx * dx + dy * dy + dz * dz / (f * f), B = ox * dx + oy * dy + oz * dz / (f * f), C = ox * ox + oy * oy + oz * oz / (f * f) - 1, D = B * B - A * C;
+    if (D < 0) continue;
+    double s = (-B - sqrt(D)) / A, X = ox + s * dx, Y = oy + s * dy, Z = oz + s * dz;
+    double nx = X, ny = Y, nz = Z / (f * f), nl = sqrt(nx * nx + ny * ny + nz * nz); nx /= nl; ny /= nl; nz /= nl;
+    double nv = -(nx * dx + ny * dy + nz * dz); if (nv < 0) nv = 0;
+    double lon = atan2(Y, X) + t * .9, cl = sqrt(1 - nz * nz);
+    double nse = fbm(cl * cos(lon) * 3 + 5, cl * sin(lon) * 3 + 5, nz * 3 + t * .15);
+    double b = 1.3 * (.2 + .8 * pow(nv, .7)) * (.75 + .25 * fabs(nz)) * (.5 + nse);
+    lit3(cx + px, cy + py, b);
+  }
+  tag3(2, 11, "Shaula Aa"); tag3(2, 40, "flattening"); tag3(2, 47, "exaggerated");
+}
+/* the system: the close pair and the far companion on tilted orbits (schematic) */
+static void orbits3d(double t) {
+  double yw = VYAW + .35, pit = VPITCH + .95, K = ZM; double inc1 = .45, inc2 = -.7;
+  typedef struct { double sx, sy, dep, r; int kind; } body;
+  body B[3]; int n = 0;
+  #define PJ(X, Y, Z, SX, SY, DEP) { double a_, b_, c_; view_rot(X, Y, Z, yw, pit, &a_, &b_, &c_); double sc_ = 1 / (1 + b_ * .004); SX = 96 + a_ * sc_ * K; SY = 37 - c_ * sc_ * K * .8; DEP = b_; }
+  for (int k = 0; k < 140; k++) { double u = k * .04488, x = 22 * (cos(u) - .26), y = 22 * .966 * sin(u), sx, sy, dp;
+    PJ(x, y * cos(inc1), y * sin(inc1), sx, sy, dp); if (sx >= 0 && sx < 192 && sy > 9 && sy < 64) gfx_px((int)lround(sx), (int)lround(sy), 0); }
+  for (int k = 0; k < 220; k++) { double u = k * .02856, x = 58 * cos(u), y = 58 * sin(u), sx, sy, dp;
+    PJ(x, y * cos(inc2), y * sin(inc2), sx, sy, dp); if (sx >= 0 && sx < 192 && sy > 9 && sy < 64) gfx_px((int)lround(sx), (int)lround(sy), 0); }
+  double E = kepler(fmod(t * 1.1, 6.2832), .26), px = 22 * (cos(E) - .26), py = 22 * .966 * sin(E), ph = t * .13 + 1.3;
+  { double sx, sy, dp; PJ(-px * .12, -py * .12 * cos(inc1), -py * .12 * sin(inc1), sx, sy, dp); B[n++] = (body){ sx, sy, dp, 4.6, 0 }; }
+  { double sx, sy, dp; PJ(px * .88, py * .88 * cos(inc1), py * .88 * sin(inc1), sx, sy, dp); B[n++] = (body){ sx, sy, dp, 2.2, 1 }; }
+  { double x = 58 * cos(ph), y = 58 * sin(ph), sx, sy, dp; PJ(x, y * cos(inc2), y * sin(inc2), sx, sy, dp); B[n++] = (body){ sx, sy, dp, 3.2, 2 }; }
+  for (int i = 0; i < 3; i++) for (int j = i + 1; j < 3; j++) if (B[j].dep > B[i].dep) { body q = B[i]; B[i] = B[j]; B[j] = q; }          /* far ones first */
+  for (int i = 0; i < 3; i++) { double sc = 1 / (1 + B[i].dep * .004) * (K < 1 ? K : (1 + (K - 1) * .5)); int r = (int)lround(B[i].r * sc); if (r < 1) r = 1; if (r > 9) r = 9;
+    spot3((int)lround(B[i].sx), (int)lround(B[i].sy), r, 3 + 3 * r, 3 + 3 * r);
+    if (B[i].kind == 1) tag3((int)B[i].sx + 5, (int)B[i].sy - 9, "Aa2"); if (B[i].kind == 2) tag3((int)B[i].sx + 5, (int)B[i].sy - 9, "B"); if (B[i].kind == 0) tag3((int)B[i].sx - 22, (int)B[i].sy + 8, "Aa1"); }
+  tag3(2, 47, "schematic"); tag3(2, 11, "3 stars");
+  #undef PJ
+}
+/* Shaula and Lesath in space, about 1 ly = 4 px. Turn it to see they only look close together from Earth */
+static void eyes3d(double t) {
+  double yw = VYAW + .9, pit = VPITCH + .3, K = 4.3 * ZM; (void)t;
+  static const double S[3] = { 0, 0, 0 }, L[3] = { 5.6, 5, -2 };
+  #define PJ2(X, Y, Z, SX, SY, DEP) { double a_, b_, c_; view_rot((X) - 2.8, (Y) - 2.5, (Z) + 1, yw, pit, &a_, &b_, &c_); SX = 96 + a_ * K; SY = 34 - c_ * K; DEP = b_; }
+  double sx0, sy0, d0, sx1, sy1, d1, ex, ey, de;
+  PJ2(S[0], S[1], S[2], sx0, sy0, d0); PJ2(L[0], L[1], L[2], sx1, sy1, d1); PJ2(0, -30, 0, ex, ey, de);
+  for (int k = 0; k <= 30; k++) { double u = k / 30.0; if (k % 2) continue; gfx_px((int)lround(sx0 + (ex - sx0) * u), (int)lround(sy0 + (ey - sy0) * u), 0); }        /* the way to Earth */
+  for (int k = 0; k <= 24; k++) { double u = k / 24.0; if (k % 3 == 2) continue; gfx_px((int)lround(sx0 + (sx1 - sx0) * u), (int)lround(sy0 + (sy1 - sy0) * u), 0); }
+  gfx_fill((int)lround(ex) - 1, (int)lround(ey) - 1, 3, 3, 0);
+  tag3((int)ex - 6, (int)ey + 4, "to Earth 570 ly");
+  int a = d0 > d1, r0 = 5, r1 = 3;
+  for (int pass = 0; pass < 2; pass++) { int first = (pass == 0) == (a != 0); if (first) spot3((int)lround(sx0), (int)lround(sy0), r0, 20, 18); else spot3((int)lround(sx1), (int)lround(sy1), r1, 13, 11); }
+  tag3((int)lround(sx0) - 38, (int)lround(sy0) + 7, "Shaula"); tag3((int)lround(sx1) + 8, (int)lround(sy1) + 5, "Lesath");
+  tag3((int)lround((sx0 + sx1) / 2) - 8, (int)lround((sy0 + sy1) / 2) - 14, "~8 ly");
+  #undef PJ2
+}
+void art_shaula3d(int which) {
+  dark(26);
+  if (which == AS_STAR) star3d(AT); else if (which == AS_ORBITS) orbits3d(AT); else eyes3d(AT);
+}
+
 void art_deep(int which) {
   double t = AT;
   if (which == AD_HR) {                          /* star diagram: brightness against temperature, with the Sun's life as a moving dot */
@@ -300,6 +388,21 @@ void art_deep(int which) {
       for (int s2 = -1; s2 <= 1; s2 += 2) { for (int i = 8; i < 60; i += 2) { double j = (hsh(i, 5, s2 + 2) % 3) - 1; dot(96 + s2 * i * .9 + j * (i / 20), 37 - s2 * i * .35 + j); }
         for (int k = 0; k < 4; k++) { double u = frac1(t * .3 + k * .25), r = 10 + 46 * u; ball((int)lround(96 + s2 * r * .9), (int)lround(37 - s2 * r * .35), 2 - (u > .6), 0, 0, 1); } }
       ball(96, 37, 3, 3, 0, 1); break; }
+    case AD_SHAULA: { double pr = 6.2 + .9 * sin(t * 2.4);                                                   /* a Beta Cephei star: it swells and shrinks */
+      for (int i = 0; i < 90; i++) { double a = hr(i) * 6.2832, r = 30 + 60 * hr(i + 200); dot(96 + r * cos(a) * 1.4, 37 + r * sin(a) * .7); }
+      bright_star(96, 36, pr, 26 + 2 * sin(t * 2.4), 34);
+      tag(2, 47, "Lambda Scorpii"); tag(2, 11, "Scorpius"); tag(150, 11, "mag 1.62"); break; }
+    case AD_CATSEYES: { for (int i = 0; i < 900; i++) { double u = (rnd(1000) - 500) / 500.0, w = (rnd(200) - 100) / 100.0; dot(96 + u * 92 + w * 3, 40 - u * 12 + w * 9 * (1 - .5 * fabs(u))); }   /* the Milky Way behind */
+      bright_star(64, 34, 5.2 + .6 * sin(t * 2.4), 20, 24); bright_star(130, 38, 3.4, 14, 15);
+      tag(36, 46, "Shaula"); tag(137, 46, "Lesath");
+      gfx_hline(64, 130, 19, 0); gfx_vline(64, 16, 22, 0); gfx_vline(130, 16, 22, 0); tag(70, 10, "about half a degree"); break; }
+    case AD_SHAULA3: { double M = t * 1.1, E = kepler(fmod(M, 6.2832), .26), ex = 30 * (cos(E) - .26), ey = 30 * sqrt(1 - .26 * .26) * sin(E) * .55;      /* the close pair: 5.95 day orbit */
+      double cx = 66, cy = 34;
+      for (int k = 0; k < 90; k++) { double u = k * .0698, ox = 30 * (cos(u) - .26), oy = 30 * .966 * sin(u) * .55; dot(cx - ox * .12, cy - oy * .12); dot(cx + ox * .88, cy + oy * .88); }
+      bright_star((int)lround(cx - ex * .12), (int)lround(cy - ey * .12), 6, 17, 16); ball((int)lround(cx + ex * .88), (int)lround(cy + ey * .88), 3, 0, 0, 1);
+      double ph = t * .12 + 1.3; for (int k = 0; k < 160; k++) { double u = k * .0393; dot(cx + 58 * cos(u), cy + 22 * sin(u)); }                          /* the wide companion */
+      bright_star((int)lround(cx + 58 * cos(ph)), (int)lround(cy + 22 * sin(ph)), 3, 11, 9);
+      tag(128, 12, "close pair"); tag(128, 20, "6 day orbit"); tag(128, 32, "companion"); tag(128, 40, "(Shaula B)"); break; }
     case AD_M87: puff_w = .02; puff(84, 42, 44, 34, 2000); puff_w = 0; ball(84, 42, 4, 3, 0, 1);
       for (int i = 6; i < 90; i++) { double j = (hsh(i, 7, 7) % 3) - 1; dot(84 + i * .95 + j * (i / 25.0), 42 - i * .5 + j); }
       for (int k = 0; k < 5; k++) { double u = frac1(t * .4 + k * .2), r = 8 + 80 * u; ball((int)lround(84 + r * .95), (int)lround(42 - r * .5), 2 - (u > .55), 0, 0, 1); }

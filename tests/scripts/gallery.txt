@@ -839,14 +839,6 @@ key exe exe
 shot gallery/48_number_gcd.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right
-key ok
-key down down down down down down down down down down down
-key ok
-key exe exe exe
-shot gallery/49_science_loan.png lcd
-key home
-key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
 key right right right right right right right right right right right right right right right right right
 key ok ok
 key exe exe exe exe
@@ -894,21 +886,21 @@ key right right
 shot gallery/55_linalg_eigen.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right
 key ok
 key ok
 key down down ok
 shot gallery/56_fractals_mandelbrot.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right
 key ok
 key down ok
 key ok
 shot gallery/57_wonders_pascal.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
 shot gallery/58_astro_menu.png lcd
 type 2
@@ -920,7 +912,7 @@ key ok
 shot gallery/59b_astro_saturn_facts.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
 type 1
 type 2
@@ -931,7 +923,7 @@ key exe exe exe exe exe exe exe
 shot gallery/60b_sky_map.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
 type 3
 type 1
@@ -939,35 +931,35 @@ key ok
 shot gallery/60c_constellation_orion.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
-type 6
+type 7
 type 4
 shot gallery/60d_craft_hubble.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
-type 7
+type 8
 type 1
 shot gallery/60e_your_weight.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right
 key ok
 type 2
 type 2
 shot gallery/60f_planet_sizes.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right right right right
 key ok ok
 key exe
 tick 83450
 shot gallery/61_system_stopwatch.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right right right
 key ok ok
 key exe
 shot gallery/62_program_sum.png lcd
@@ -982,7 +974,7 @@ key exe exe exe exe exe exe exe exe
 shot gallery/63_data_fft.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right right
 key ok
 shot gallery/64_theories_menu.png lcd
 type 4
@@ -1024,3 +1016,144 @@ type 3
 tick 2000
 shot gallery/64g_theories_tesseract.png lcd
 key back back
+
+# ---- new in this version: Logic, Molecules, upgraded Graph / Graph 3D / Program ----
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right
+key ok
+shot gallery/70_logic_1_truth_table.png lcd
+key right
+shot gallery/70_logic_2_simplify.png lcd
+key right
+shot gallery/70_logic_3_kmap.png lcd
+key right
+shot gallery/70_logic_4_forms.png lcd
+key right
+shot gallery/70_logic_5_gates.png lcd
+key right
+shot gallery/70_logic_6_adder.png lcd
+key right
+shot gallery/70_logic_7_timing.png lcd
+key right
+shot gallery/70_logic_8_compare.png lcd
+key right
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right
+key ok
+key right right
+key down
+shot gallery/70b_logic_kmap_group.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right
+key ok
+shot gallery/71_molecules_list.png lcd
+key down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down ok
+shot gallery/71a_molecules_benzene_3d.png lcd
+key ok
+shot gallery/71b_molecules_benzene_skeletal.png lcd
+key ok
+shot gallery/71c_molecules_benzene_info.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down down ok
+key ok
+shot gallery/71d_molecules_aspirin_skeletal.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right
+key ok
+key tools
+key down
+key ok
+shot gallery/72_graph_analysis_menu.png lcd
+key ac ac
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right
+key ok
+key tools
+key down ok
+key down down down down down down down down down ok
+shot gallery/72b_graph_table.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right
+key ok
+key tools
+key down down down ok
+key down down down down down down down down ok
+key down down ok
+shot gallery/72a_graph_polar.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right
+key ok
+key tools
+key down down down down down ok
+shot gallery/73_g3d_menu.png lcd
+key ac ac
+key left left left up
+shot gallery/73a_g3d_rotated.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right right
+key ok
+shot gallery/74_program_list.png lcd
+key ok
+shot gallery/74a_program_edit.png lcd
+key exe
+shot gallery/74b_program_run.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down ok exe
+type 1=
+type 2=
+type -3=
+shot gallery/74c_program_quadratic.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 5
+shot gallery/65_shaula_list.png lcd
+key ok
+tick 700
+shot gallery/65a_shaula_star.png lcd
+key ok
+shot gallery/65b_shaula_facts.png lcd
+key back back
+key down ok
+tick 800
+shot gallery/65c_shaula_3d.png lcd
+key right right right right right right right right right right right right right right right right right right right right
+shot gallery/65d_shaula_3d_turned.png lcd
+key up up up up up up
+shot gallery/65e_shaula_3d_pole.png lcd
+key back
+key down ok
+tick 600
+shot gallery/65f_shaula_cats_eyes.png lcd
+key back
+key down ok
+tick 600
+shot gallery/65g_cats_eyes_3d.png lcd
+key left left left left
+shot gallery/65h_cats_eyes_3d_turned.png lcd
+key back
+key down ok
+tick 1500
+shot gallery/65i_shaula_triple.png lcd
+key back
+key down ok
+tick 1500
+shot gallery/65j_shaula_orbits_3d.png lcd
+key left left left left up up
+shot gallery/65k_shaula_orbits_3d_turned.png lcd
+key home

@@ -12,9 +12,9 @@ int (*jy_host_battery)(void); void (*jy_host_flush)(void); int (*jy_host_usb)(in
 static uint32_t blink_ms = 0;
 const char *const APP_NAME[APP_COUNT] = { "Calculate", "Statistics", "Distribution", "Spreadsheet", "Table", "Equation", "Inequality",
   "Complex", "Base-N", "Matrix", "Vector", "Ratio", "Math Box", "Graph", "Graph 3D", "Calculus", "Number", "Hyp. Test",
-  "Science", "Astronomy", "Patterns", "Theories", "Program", "System", "Lin Algebra" };
+  "Logic", "Molecules", "Astronomy", "Patterns", "Theories", "Program", "System", "Lin Algebra" };
 const appvt *APPS[APP_COUNT] = { &app_calc, &app_stat, &app_dist, &app_sheet, &app_table, &app_eq, &app_ineq, &app_cplx, &app_base, &app_mat, &app_vec, &app_ratio, &app_mbox,
-  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_sci, &app_ast, &app_patt, &app_theo, &app_prog, &app_sys, &app_lin };
+  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_logic, &app_mol, &app_ast, &app_patt, &app_theo, &app_prog, &app_sys, &app_lin };
 enum { OV_NONE, OV_MENU, OV_ERROR, OV_CONTRAST, OV_GETSTARTED, OV_QR, OV_INPUT, OV_MSG, OV_CONFIRM };
 static int home_sel = 0;
 
@@ -34,7 +34,7 @@ void ui_list_pick(const char *title, const char *const *labels, int n, int sel, 
 void ui_open_tools(const menuitem *it, int n) { ui_menu_open("TOOLS", it, n, 0); }
 
 /* ------------------------------------------------ settings tables */
-enum { ID_INS = 0x10000, ID_SET = 0x30000, R_IO = 0x40000, R_ANGLE, R_NUMFMT, R_ENG, R_FRAC, R_CPLX, R_DEC, R_SEP, R_AUTOOFF, R_FONT, R_DISP, R_QR, R_FIXDIG, R_SCIDIG, R_NORM,
+enum { ID_INS = 0x10000, ID_SET = 0x30000, R_IO = 0x40000, R_ANGLE, R_NUMFMT, R_ENG, R_FRAC, R_CPLX, R_DEC, R_SEP, R_AUTOOFF, R_FONT, R_DISP, R_QR, R_AVATAR, R_FIXDIG, R_SCIDIG, R_NORM,
   ID_CONTRAST = 0x41000, ID_RESET_SET, ID_RESET_VAR, ID_RESET_ALL, ID_YES_SET, ID_YES_VAR, ID_YES_ALL, ID_NO, ID_GETSTARTED,
   ID_FMT = 0x42000, ID_VAR_STORE = 0x43000, ID_VAR_RECALL = 0x43100, ID_VAR_EDIT = 0x43200, ID_UNDO = 0x44000, ID_DEFF, ID_DEFG, ID_INSF, ID_INSG };
 static const char *const L_IO[] = { "MathI/MathO", "MathI/DecimalO", "LineI/LineO", "LineI/DecimalO" };
@@ -50,14 +50,15 @@ static const char *const L_DISP[] = { "Full", "Compact" };
 static const char *const L_QR[] = { "Version 3", "Version 11" };
 static const char *const L_DIG[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" };
 static const char *const L_NORM[] = { "Norm 1", "Norm 2" };
+static const char *const L_AVT[] = { "Off", "On" };
 static const menuitem CALC_SET[] = { { "Input/Output", R_IO, 0, 0 }, { "Angle Unit", R_ANGLE, 0, 0 }, { "Number Format", R_NUMFMT, 0, 0 }, { "Engineer Symbol", R_ENG, 0, 0 },
   { "Fraction Result", R_FRAC, 0, 0 }, { "Complex Result", R_CPLX, 0, 0 }, { "Decimal Mark", R_DEC, 0, 0 }, { "Digit Separator", R_SEP, 0, 0 }, { "Display Mode", R_DISP, 0, 0 } };
-static const menuitem SYS_SET[] = { { "Contrast", ID_CONTRAST, 0, 0 }, { "Auto Power Off", R_AUTOOFF, 0, 0 }, { "MultiLine Font", R_FONT, 0, 0 }, { "QR Code", R_QR, 0, 0 } };
+static const menuitem SYS_SET[] = { { "Contrast", ID_CONTRAST, 0, 0 }, { "Auto Power Off", R_AUTOOFF, 0, 0 }, { "MultiLine Font", R_FONT, 0, 0 }, { "QR Code", R_QR, 0, 0 }, { "Avatar", R_AVATAR, 0, 0 } };
 static const menuitem YESNO_S[] = { { "Yes", ID_YES_SET, 0, 0 }, { "No", ID_NO, 0, 0 } };
 static const menuitem YESNO_V[] = { { "Yes", ID_YES_VAR, 0, 0 }, { "No", ID_NO, 0, 0 } };
 static const menuitem YESNO_A[] = { { "Yes", ID_YES_ALL, 0, 0 }, { "No", ID_NO, 0, 0 } };
 static const menuitem RESET_M[] = { { "Settings & Data", 0, YESNO_S, 2 }, { "Variable Memory", 0, YESNO_V, 2 }, { "Initialize All", 0, YESNO_A, 2 } };
-static const menuitem SETTINGS_M[] = { { "Calc Settings", 0, CALC_SET, 9 }, { "System Settings", 0, SYS_SET, 4 }, { "Reset", 0, RESET_M, 3 }, { "Get Started", ID_GETSTARTED, 0, 0 } };
+static const menuitem SETTINGS_M[] = { { "Calc Settings", 0, CALC_SET, 9 }, { "System Settings", 0, SYS_SET, 5 }, { "Reset", 0, RESET_M, 3 }, { "Get Started", ID_GETSTARTED, 0, 0 } };
 void ui_open_settings(void) { ui_menu_open("SETTINGS", SETTINGS_M, 4, 0); }
 
 static void open_radio(int id) {
@@ -75,6 +76,7 @@ static void open_radio(int id) {
     case R_FONT: ui_list_pick("MultiLine Font", L_FONT, 2, s->ml_small, R_FONT); break;
     case R_DISP: ui_list_pick("Display Mode", L_DISP, 2, s->compact, R_DISP); break;
     case R_QR: ui_list_pick("QR Code", L_QR, 2, s->qr_ver == 3 ? 0 : 1, R_QR); break;
+    case R_AVATAR: ui_list_pick("Avatar", L_AVT, 2, s->avatar ? 1 : 0, R_AVATAR); break;
   }
 }
 static void radio_apply(int cb, int i) {
@@ -89,6 +91,7 @@ static void radio_apply(int cb, int i) {
     case R_ENG: s->eng_sym = i == 0; break; case R_FRAC: s->frac_mixed = i == 0; break; case R_CPLX: s->cplx_polar = (uint8_t)i; break;
     case R_DEC: s->dec_comma = (uint8_t)i; break; case R_SEP: s->dig_sep = i == 0; break; case R_AUTOOFF: s->auto_off = (uint8_t)i; break;
     case R_FONT: s->ml_small = (uint8_t)i; break; case R_DISP: s->compact = (uint8_t)i; break; case R_QR: s->qr_ver = i == 0 ? 3 : 11; break;
+    case R_AVATAR: s->avatar = (uint8_t)(i == 1); break;
     default: if (cb >= 0x53000 && APPS[g_app]->menu) APPS[g_app]->menu(cb); break;
   }
 }
@@ -220,7 +223,7 @@ void ui_status(void) {
   }
   (void)st_batt;
   if (g_screen == SC_HOME && g_overlay == OV_NONE) {
-    const char *grp = home_sel < APP_GRAPH ? "Core maths" : home_sel < APP_SCI ? "Advanced maths" : home_sel < APP_PROG ? "Science & art" : "Tools";
+    const char *grp = home_sel < APP_GRAPH ? "Core maths" : home_sel < APP_MOL ? "Advanced maths" : home_sel < APP_PROG ? "Science & art" : "Tools";
     gfx_text_r(f, JY_LCD_W - 1, 0, grp, 2);
   }
   if (g_exam) { gfx_text(f, 100, 0, "EXAM", 2); }
@@ -273,8 +276,16 @@ static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
       gfx_line(x + 20, y + 1, x + 13, y + 2, 2); gfx_line(x + 20, y + 1, x + 18, y + 8, 2); gfx_line(x + 13, y + 2, x + 18, y + 8, 2); gfx_fill(x + 17, y + 2, 2, 3, 2); break;
     case APP_RATIO: gfx_rect(x + 1, y + 4, 8, 8, 2); gfx_fill(x + 11, y + 5, 2, 2, 2); gfx_fill(x + 11, y + 9, 2, 2, 2); gfx_rect(x + 15, y + 4, 8, 8, 2); gfx_fill(x + 17, y + 6, 4, 4, 1); break;
     case APP_NUM: gfx_text(S, x + 1, y, "17 mod", 2); gfx_text(S, x + 1, y + 9, "5=2", 2); gfx_text(S, x + 15, y + 9, "gcd", 2); gfx_hline(x + 1, x + 22, y + 8, 1); break;
-    case APP_SCI: gfx_hline(x, x + 3, y + 8, 2); { static const int Z[8][2] = { {3,8},{5,3},{8,13},{11,3},{14,13},{17,3},{19,8},{23,8} }; for (int i = 0; i < 7; i++) gfx_line(x + Z[i][0], y + Z[i][1], x + Z[i + 1][0], y + Z[i + 1][1], 2); }
-      gfx_hline(x + 4, x + 20, y + 15, 1); break;
+    case APP_LOGIC: { /* AND gate: two inputs, flat back, round front, output */
+      gfx_vline(x + 7, y + 2, y + 13, 2); gfx_hline(x + 7, x + 12, y + 2, 2); gfx_hline(x + 7, x + 12, y + 13, 2);
+      for (int a = -90; a <= 90; a += 12) { double t = a * 3.14159265 / 180; gfx_px(x + 12 + (int)lround(5.5 * cos(t)), y + 7 + (int)lround(5.5 * sin(t) + 0.5), 2); }
+      gfx_hline(x + 1, x + 7, y + 5, 2); gfx_hline(x + 1, x + 7, y + 10, 2); gfx_hline(x + 18, x + 23, y + 8, 2); break; }
+    case APP_MOL: { /* benzene ring with a double bond and two atoms */
+      static const int HX[6][2] = { {8,2},{14,5},{14,11},{8,14},{2,11},{2,5} };
+      for (int i = 0; i < 6; i++) gfx_line(x + HX[i][0], y + HX[i][1], x + HX[(i + 1) % 6][0], y + HX[(i + 1) % 6][1], 2);
+      gfx_line(x + 8, y + 5, x + 11, y + 7, 2); gfx_line(x + 11, y + 10, x + 8, y + 11, 2);
+      gfx_line(x + 14, y + 5, x + 19, y + 3, 2); gfx_line(x + 14, y + 11, x + 19, y + 13, 2);
+      gfx_fill(x + 18, y + 1, 5, 5, 2); gfx_rect(x + 18, y + 11, 5, 5, 2); break; }
     case APP_TST: { int prev = -1; for (int i = 0; i < 23; i++) { double u2 = (i - 11) / 4.2; int h = (int)lround(13 * exp(-u2 * u2 / 2)); int yy = y + 14 - h; gfx_px(x + 1 + i, yy, 2); if (prev >= 0) gfx_vline(x + 1 + i, prev, yy, 2); prev = yy;
         if (i >= 18) gfx_vline(x + 1 + i, yy, y + 14, 2); } gfx_hline(x, x + 23, y + 15, 2); break; }
     case APP_CAL: gfx_text(&jy_fontL, x + 1, y + 1, "\xe2\x88\xab", 2); gfx_text(S, x + 9, y, "b", 2); gfx_text(S, x + 9, y + 10, "a", 2); gfx_text(S, x + 15, y + 5, "dx", 2); break;
@@ -361,7 +372,7 @@ bool ui_menu_key(int key) {
 }
 static int menu_action(int id) {
   if (id & ID_INS && id < ID_SET && id >= ID_INS) { int t = id & 0xFFFF; do_insert(t); return 0; }
-  if (id >= R_IO && id <= R_QR) { open_radio(id); return 1; }
+  if (id >= R_IO && id <= R_AVATAR) { open_radio(id); return 1; }
   if (id >= ID_FMT && id < ID_FMT + 20 && fmt_cs) {
     int m = id - ID_FMT; calcscr *c = fmt_cs;
     if (m == RM_ENG) { c->eng_mode = 1; jy_eng_shift = 0; c->resmode = RM_ENG; c->rn = fmt_value(&c->res, c->rt, 160, RM_ENG); return 0; }
