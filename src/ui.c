@@ -12,9 +12,9 @@ int (*jy_host_battery)(void); void (*jy_host_flush)(void); int (*jy_host_usb)(in
 static uint32_t blink_ms = 0;
 const char *const APP_NAME[APP_COUNT] = { "Calculate", "Statistics", "Distribution", "Spreadsheet", "Table", "Equation", "Inequality",
   "Complex", "Base-N", "Matrix", "Vector", "Ratio", "Math Box", "Graph", "Graph 3D", "Calculus", "Number", "Hyp. Test",
-  "Science", "Astronomy", "Patterns", "Program", "System", "Lin Algebra" };
+  "Science", "Astronomy", "Patterns", "Theories", "Program", "System", "Lin Algebra" };
 const appvt *APPS[APP_COUNT] = { &app_calc, &app_stat, &app_dist, &app_sheet, &app_table, &app_eq, &app_ineq, &app_cplx, &app_base, &app_mat, &app_vec, &app_ratio, &app_mbox,
-  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_sci, &app_ast, &app_patt, &app_prog, &app_sys, &app_lin };
+  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_sci, &app_ast, &app_patt, &app_theo, &app_prog, &app_sys, &app_lin };
 enum { OV_NONE, OV_MENU, OV_ERROR, OV_CONTRAST, OV_GETSTARTED, OV_QR, OV_INPUT, OV_MSG, OV_CONFIRM };
 static int home_sel = 0;
 
@@ -282,6 +282,9 @@ static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
     case APP_G3D: gfx_line(x + 2, y + 4, x + 13, y + 1, 2); gfx_line(x + 13, y + 1, x + 21, y + 5, 2); gfx_line(x + 21, y + 5, x + 10, y + 9, 2); gfx_line(x + 10, y + 9, x + 2, y + 4, 2);
       gfx_line(x + 2, y + 4, x + 2, y + 11, 2); gfx_line(x + 10, y + 9, x + 10, y + 15, 2); gfx_line(x + 21, y + 5, x + 21, y + 11, 2); gfx_line(x + 2, y + 11, x + 10, y + 15, 2); gfx_line(x + 10, y + 15, x + 21, y + 11, 2); break;
     case APP_PATT: { /* mini Mandelbrot */ for (int j = 0; j < 16; j++) for (int i = 0; i < 24; i++) { double cr = -2.1 + i * 0.125, ci = -1.0 + j * 0.125, a = 0, b = 0; int k = 0; for (; k < 14 && a * a + b * b < 4; k++) { double t2 = a * a - b * b + cr; b = 2 * a * b + ci; a = t2; } if (k == 14) gfx_px(x + i, y + j, 2); else if (k > 4 && (k & 1)) gfx_px(x + i, y + j, 1); } break; }
+    case APP_THEO: /* light cone of spacetime: two crossing lines, a dotted worldline and the "now" plane */
+      gfx_line(x + 3, y + 1, x + 21, y + 15, 2); gfx_line(x + 3, y + 2, x + 20, y + 15, 2); gfx_line(x + 21, y + 1, x + 3, y + 15, 2); gfx_line(x + 21, y + 2, x + 4, y + 15, 2);
+      gfx_hline(x + 1, x + 22, y + 8, 1); for (int i = 0; i < 16; i += 2) gfx_px(x + 12, y + i, 2); gfx_fill(x + 11, y + 7, 3, 3, 2); break;
     case APP_AST: ring_(x + 9, y + 9, 5); gfx_fill(x + 7, y + 7, 5, 5, 2); gfx_hline(x + 1, x + 22, y + 13, 1); gfx_px(x + 19, y + 3, 2); gfx_px(x + 3, y + 4, 2); gfx_px(x + 21, y + 9, 2); gfx_line(x + 15, y + 6, x + 22, y + 1, 2); break;
     case APP_SYS: gfx_rect(x + 3, y + 3, 18, 11, 2); gfx_fill(x + 9, y + 14, 6, 1, 2); gfx_hline(x + 6, x + 17, y + 15, 2); gfx_fill(x + 5, y + 5, 8, 7, 1); gfx_hline(x + 7, x + 12, y + 8, 2); gfx_px(x + 17, y + 7, 2); gfx_px(x + 17, y + 10, 2); break;
     case APP_PROG: gfx_text(S, x + 1, y, "FOR", 2); gfx_text(S, x + 5, y + 8, "A=A+1", 2); gfx_text(S, x + 1, y + 16 - 7, "", 2); gfx_hline(x + 2, x + 22, y + 15, 1); gfx_vline(x + 1, y + 1, y + 14, 1); break;

@@ -960,14 +960,14 @@ type 2
 shot gallery/60f_planet_sizes.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right right right
 key ok ok
 key exe
 tick 83450
 shot gallery/61_system_stopwatch.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
-key right right right right right right right right right right right right right right right right right right right right right
+key right right right right right right right right right right right right right right right right right right right right right right
 key ok ok
 key exe
 shot gallery/62_program_sum.png lcd
@@ -980,3 +980,47 @@ key down down down down down down down down down
 key ok
 key exe exe exe exe exe exe exe exe
 shot gallery/63_data_fft.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right
+key ok
+shot gallery/64_theories_menu.png lcd
+type 4
+shot gallery/64a_theories_einstein_list.png lcd
+key back
+type 4
+type 6
+tick 2000
+shot gallery/64b_theories_curved_spacetime.png lcd
+key ok
+shot gallery/64b_theories_curved_spacetime_facts.png lcd
+key ok
+key back back
+type 1
+type 8
+tick 2000
+shot gallery/64c_theories_calabi_yau.png lcd
+key back back
+type 2
+type 4
+tick 2000
+shot gallery/64d_theories_twin_paradox.png lcd
+key ok
+shot gallery/64d_theories_twin_paradox_facts.png lcd
+key ok
+key back back
+type 3
+type 8
+tick 2000
+shot gallery/64e_theories_warp_bubble.png lcd
+key back back
+type 5
+type 6
+tick 2000
+shot gallery/64f_theories_pythagoras.png lcd
+key back back
+type 6
+type 3
+tick 2000
+shot gallery/64g_theories_tesseract.png lcd
+key back back

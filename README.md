@@ -44,10 +44,10 @@ The status bar on HOME names the group of the selected app.
 |---|---|
 | Core maths | Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio, Math Box |
 | Advanced maths | Graph, Graph 3D, Calculus, Number, Hyp. Test |
-| Science & art | Science, Astronomy, Patterns |
+| Science & art | Science, Astronomy, Patterns, Theories |
 | Tools | Program, System |
 
-One tool, one place: Linear Algebra (RREF, eigen, LU, QR, tensor) opens from Matrix > TOOLS and works on the same MatA-D; FFT and Spline are in Calculus; Cosmos, Astro and Sky Map are all inside Astronomy; Fractals and Wonders are both in Patterns.
+One tool, one place: Linear Algebra (RREF, eigen, LU, QR, tensor) opens from Matrix > TOOLS and works on the same MatA-D; FFT and Spline are in Calculus; Cosmos, Astro and Sky Map are all inside Astronomy; Fractals and Wonders are both in Patterns; string theory, time, Einstein, Euclid and dimensions are all in Theories.
 
 ## Extra apps (from the ideas archive)
 Games, chemistry and biology ideas were left out on purpose. Everything below is a working feature, not a picture. Exam mode locks every app from Graph onward (System stays open).
@@ -61,6 +61,7 @@ Games, chemistry and biology ideas were left out on purpose. Everything below is
 | Science | kinetic/potential energy, free fall, projectile, Ohm, pendulum, wave, resistors, resistor colour code, RC, voltage divider, loan, compound interest |
 | Astronomy | 7 categories, 63 pictures and tools (below) |
 | Patterns | 31 full-screen pictures: 14 fractals (Life, Mandelbrot, Lorenz ...) and 17 maths wonders (Pascal, golden spiral, tesseract, 3D tree ...) |
+| Theories | 6 sets, 96 pictures with three fact lines each: string theory, time, time travel, Einstein, Euclid, dimensions (below) |
 | Program | 3 programs of up to 20 statements: A=expr, FOR/NEXT, IF..GOTO, GOTO, PRINT, INPUT, END |
 | System | stopwatch with laps, battery, power, save, USB, exam mode (code 1234 unlocks), memory info, credits |
 
@@ -104,8 +105,27 @@ Easter eggs: 0.7734, 6x7 and ten Math ERRORs in a row each show a small message 
 ## Layout
     include/jelly.h   host API            src/expr.c     compiler+evaluator   src/num.c      exact math + formatting
     src/layout.c      natural display     src/editor.c   token editor         src/ui.c       shell, menus, settings
-    src/app_*.c       the apps          src/astro_art.c Astronomy pictures         src/qr.c       QR encoder           emu/           X11 + headless emulator
+    src/app_*.c       the apps          src/astro_art.c Astronomy pictures   src/th_*.c Theories pictures         src/qr.c       QR encoder           emu/           X11 + headless emulator
     tests/            unit tests, fuzzer, bench, key-script gallery (golden hashes)
+
+## Theories
+Sets -> theories -> picture, drawn the same way as Astronomy and Patterns. UP/DOWN move, a number key jumps (OK opens), BACK goes up one level.
+On a picture: UP/LEFT and DOWN/RIGHT step through the set, OK shows the three fact lines (OK again returns), BACK goes to the list.
+
+| Set | Pictures |
+|---|---|
+| String Theory (18) | point vs string, zoom in, open and closed string modes, worldsheet, splitting, hidden dimensions, Calabi-Yau, T-duality, M-theory, D-branes, brane world, scale ladder, black hole entropy, holography, dimensions, Planck units, energy gap |
+| Time (18) | time dilation, light clock, light cone, twin paradox, GPS clocks, gravity clock, time loop, wormhole clocks, block universe, arrow of time, time crystal, delayed choice, universe timeline, expansion, gamma curve, looking back, branching, simultaneity |
+| Time Travel (16) | two directions, fast ship, Krikalev, Godel, Tipler cylinder, cosmic strings, wormhole loop, warp bubble, Kerr, negative energy, chronology, grandfather, self-consistency, bootstrap loop, parallel timelines, verdict |
+| Einstein (17) | E = mc2, postulates, length contraction, speed limit, equivalence principle, curved spacetime, light bending, Mercury orbit, gravitational waves, Schwarzschild radius, field equation, photoelectric effect, Brownian motion, Bose-Einstein, entanglement, 1905 papers, timeline |
+| Euclid (16) | about Euclid, the Elements, postulates, equilateral triangle, bisector, Pythagoras, angle sum, inscribed angle, Euclid's algorithm, infinite primes, perfect numbers, root 2, pentagon and phi, circles and spheres, five solids, other geometries |
+| Dimensions (11) | building dimensions, Flatland, tesseract, spacetime, hypercube counts, fractal dimension, Kaluza-Klein, why 3 dimensions, shadows, unfolded 4-cube, dimension list |
+
+The pictures are mockups drawn from code and the physics is summarised from general knowledge, so verify details before relying on them.
+Code: `src/app_theories.c` holds the sets, names and fact lines and the browsing screens; each set's pictures are in `src/th_<set>.c` (one `pNN()` function per picture, in list order);
+`src/th_lib.h` has the shared drawing helpers and `src/th_text.c` draws fact lines (Greek letters and arrows the font lacks are drawn from small bitmaps).
+Pictures are drawn on demand and only the one on screen is kept in memory. `make test` runs `tests/test_theories.c`: every picture draws, none is blank, no text runs off the screen, every fact line fits.
+To add a theory: append its name and three lines to the set in `app_theories.c` and a `pNN()` picture at the matching place in that set's `th_*.c` file (and in its `PIC[]` list).
 
 ## Calculator face
 

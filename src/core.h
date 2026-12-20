@@ -157,7 +157,7 @@ enum { SC_HOME, SC_APP };
 /* HOME order, grouped by subject. Apps from APP_HOME on have no HOME tile (opened from inside another app). */
 enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX, APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX,
        APP_GRAPH, APP_G3D, APP_CAL, APP_NUM, APP_TST,
-       APP_SCI, APP_AST, APP_PATT,
+       APP_SCI, APP_AST, APP_PATT, APP_THEO,
        APP_PROG, APP_SYS,
        APP_HOME, APP_LIN = APP_HOME, APP_COUNT };
 extern const char *const APP_NAME[];
@@ -223,7 +223,7 @@ typedef struct {
 extern const appvt *APPS[APP_COUNT];
 extern int  g_menu_cb;
 extern const appvt app_calc, app_stat, app_dist, app_sheet, app_table, app_eq, app_ineq, app_cplx,
-                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_sys, app_prog;
+                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_sci, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_theo, app_sys, app_prog;
 extern const char *g_egg;                  /* Easter-egg hint shown under a result */
 extern int g_fullscreen, g_exam;                    /* scene apps hide the status bar */
 double xfev(const tok *t, int n, double x, double y, double z);   /* evaluate tokens with x,y,z set, in radians */
