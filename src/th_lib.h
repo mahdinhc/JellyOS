@@ -35,7 +35,7 @@ static int run(const jy_font*f,int x,int y,const char*s,int draw){int x0=x;char 
   else b[n++]=*s++;}
  return x-x0;}
 static int TW(const jy_font*f,const char*s){return run(f,0,0,s,0);}
-static void chk(int x,const jy_font*f,const char*s){if(x<0||x+TW(f,s)>192)th_overflow++;}   /* counted, checked by tests/test_theories.c */
+static void chk(int x,const jy_font*f,const char*s){if(x<0||x+TW(f,s)>192){th_overflow++;if(getenv("THDBG"))printf("OVF x=%d w=%d \"%s\" in %s\n",x,TW(f,s),s,cur);}}   /* counted, checked by tests/test_theories.c */
 static void T(int x,int y,const char*s){chk(x,F,s);run(F,x,y,s,1);}
 static void S(int x,int y,const char*s){chk(x,s_,s);run(s_,x,y,s,1);}
 static void TR(int x,int y,const char*s){T(x-TW(F,s),y,s);}
@@ -96,6 +96,7 @@ static void bez(double x0,double y0,double x1,double y1,double x2,double y2,doub
 static void rell(double cx,double cy,double rx,double ry,double rot,int c){double qx=0,qy=0;for(int i=0;i<=48;i++){double t=2*PI*i/48,x=rx*cos(t),y=ry*sin(t),X=cx+x*cos(rot)-y*sin(rot),Y=cy+x*sin(rot)+y*cos(rot);if(i)ln(qx,qy,X,Y,c);qx=X;qy=Y;}}
 static void clk(int cx,int cy,int r,double hour,double min,int c){ell(cx,cy,r,r,c);double ah=hour/12*2*PI,am=min/60*2*PI;ln(cx,cy,cx+r*.55*sin(ah),cy-r*.55*cos(ah),c);ln(cx,cy,cx+r*.85*sin(am),cy-r*.85*cos(am),c);px(cx,cy,c);}
 
+static void arrow(double x0,double y0,double x1,double y1,int c){ln(x0,y0,x1,y1,c);double a=atan2(y1-y0,x1-x0);ln(x1,y1,x1-5*cos(a-.45),y1-5*sin(a-.45),c);ln(x1,y1,x1-5*cos(a+.45),y1-5*sin(a+.45),c);}
 /* start of one picture: clean screen, no clip, fixed random seed so a picture looks the same every time */
 static void th_begin(int i){gfx_clear();gfx_noclip();TC=2;cur="";sd=9+31u*i;}
 

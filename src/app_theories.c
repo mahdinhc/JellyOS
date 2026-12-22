@@ -1,4 +1,4 @@
-/* Theories: string theory, time, time travel, Einstein, Euclid and dimensions as pictures.
+/* Theories: string theory, time, time travel, Einstein, Euclid, dimensions, quantum, cosmology, physics laws, life and earth, chaos and chance as pictures.
    Sets -> theories -> picture. In a list: UP/DOWN move, OK or a number opens, BACK goes up.
    In a picture: UP/LEFT and DOWN/RIGHT step through the set, OK shows the three fact lines, BACK steps back.
    Pictures are mockups drawn from code (th_*.c); the physics is summarised from general knowledge, so verify details. */
@@ -117,10 +117,78 @@ static const theory DIMS[] = {
  {"Dimension list","space 3, spacetime 4","Kaluza-Klein 5","strings 10, M-theory 11"},
 };
 
+static const theory QUANTUM[] = {
+ {"Double slit","one particle at a time","still builds up fringes","it acts like a wave"},
+ {"Uncertainty","can't know position and","momentum both exactly","Heisenberg, 1927"},
+ {"Superposition","a system can be in several","states until measured","Schrodinger's cat, 1935"},
+ {"Tunnelling","a particle can cross a","barrier it can't climb","powers the Sun, flash drives"},
+ {"Bohr atom","electron levels: -13.6/n² eV","jumps emit one photon","Bohr, 1913"},
+ {"Particle in a box","only whole waves fit","energy grows as n²","levels, not a smooth scale"},
+ {"Spin","Stern-Gerlach, 1922","a beam splits in just two","spin up or spin down"},
+ {"Pauli exclusion","no two electrons share","the same four numbers","shells fill; matter holds up"},
+ {"Blackbody","hot things glow by colour","Planck: energy in quanta","fixed the classical failure"},
+ {"Qubit","0, 1, or any mix of both","a point on the Bloch sphere","basis of quantum computing"},
+ {"Orbitals","not orbits: probability","clouds of the electron","1s round, 2p lobes, 3d clover"},
+};
+static const theory COSMO[] = {
+ {"Big Bang","hot, dense start","13.8 billion years ago","space itself expands"},
+ {"Inflation","a burst of growth, 1e-32 s","size up by 1e26 or more","explains the smooth sky"},
+ {"Microwave background","the afterglow, 2.725 K","found 1965 (Penzias, Wilson)","ripples seed the galaxies"},
+ {"Hubble's law","farther galaxies recede","faster: v = H0 d","H0 about 70 km/s/Mpc"},
+ {"Redshift","space stretches the light","longer waves look redder","measures how far, how old"},
+ {"Dark matter","galaxies spin too fast","for the matter we see","extra unseen mass (Rubin)"},
+ {"Dark energy","expansion speeds up","found in 1998, supernovae","about 68% of the total"},
+ {"Cosmic recipe","5% atoms, 27% dark matter","68% dark energy","Planck satellite, 2018"},
+ {"First elements","3 minutes after the bang","75% hydrogen, 25% helium","matches what we observe"},
+ {"Fate","Big Freeze: expands forever","Big Crunch or Big Rip","data favour the freeze"},
+};
+static const theory PHYSICS[] = {
+ {"Newton's 1st law","no net force: no change","in speed or direction","also called inertia"},
+ {"Newton's 2nd law","F = m a","push twice as hard,","get twice the acceleration"},
+ {"Newton's 3rd law","every force has a partner","equal and opposite","on the other body"},
+ {"Gravitation","F = G m1 m2 / r²","inverse square law","Newton, 1687"},
+ {"Kepler's laws","orbits are ellipses","equal areas in equal times","T² is proportional to a³"},
+ {"Projectile","sideways speed constant","falls with g = 9.8 m/s²","path is a parabola"},
+ {"Energy","never made or destroyed","pendulum: PE swaps with KE","total stays the same"},
+ {"Thermodynamics","1 energy is conserved","2 entropy never falls","3 absolute zero unreachable"},
+ {"Ideal gas","P V = n R T","push in: pressure goes up","Boyle, Charles, Avogadro"},
+ {"Light as a wave","E and B waves at 90°","c = 1/sqrt(mu0 eps0)","Maxwell, 1865"},
+ {"Induction","a changing field","drives a current","Faraday, 1831; EMF = -dΦ/dt"},
+ {"Refraction","light bends at a boundary","n1 sin a = n2 sin b","slower medium: bends in"},
+};
+static const theory LIFE[] = {
+ {"Natural selection","traits that help survival","get passed on more often","Darwin, 1859"},
+ {"Common ancestry","all life shares one root","branching over time","the tree of life"},
+ {"DNA","a double helix","A-T and G-C pairs","Watson and Crick, 1953"},
+ {"Central dogma","DNA copies to RNA","RNA builds protein","Crick, 1958"},
+ {"Cell theory","all life is made of cells","cells come from cells","Schleiden, Schwann, 1839"},
+ {"Germ theory","germs cause many diseases","Pasteur and Koch","led to hygiene, vaccines"},
+ {"Plate tectonics","crust in moving plates","quakes, volcanoes, mountains","accepted in the 1960s"},
+ {"Continental drift","Wegener, 1912","continents once joined","Pangaea, 250 million y ago"},
+ {"Atomic theory","Dalton 1803 to quantum","each model fixed a gap","atoms: nucleus + electrons"},
+ {"Inheritance","Mendel, 1866 (peas)","Aa x Aa gives 3:1","traits come as units: genes"},
+};
+static const theory CHAOS[] = {
+ {"Butterfly effect","tiny start gap grows fast","Lorenz, 1963","long forecasts fail"},
+ {"Lorenz attractor","chaos with a shape","never repeats, never leaves","a butterfly outline"},
+ {"Logistic map","x -> r x (1-x)","r grows: 1, 2, 4, chaos","period doubling"},
+ {"Prisoner's dilemma","betraying is best alone","both staying silent is better","Nash equilibrium: both betray"},
+ {"Bayes' theorem","update odds with evidence","rare disease, positive test:","often still unlikely"},
+ {"Central limit","sums of many small parts","look like a bell curve","even from dice"},
+ {"Large numbers","more flips: share of heads","settles near 1/2","the average stabilises"},
+ {"Normal curve","68% within 1 sigma","95% within 2 sigma","99.7% within 3 sigma"},
+ {"Information","Shannon, 1948","a fair coin: 1 bit","less surprise: fewer bits"},
+ {"Birthday paradox","23 people: over 50%","60 people: 99%","a shared birthday"},
+ {"Monty Hall","pick a door, one is opened","switching wins 2 in 3","staying wins 1 in 3"},
+};
+
 static const struct { const char *name; const theory *t; int n; } SET[TH_SETS] = {
   { "String Theory", STRING, (int)(sizeof STRING / sizeof *STRING) }, { "Time", TIME, (int)(sizeof TIME / sizeof *TIME) },
   { "Time Travel", TRAVEL, (int)(sizeof TRAVEL / sizeof *TRAVEL) }, { "Einstein", EINSTEIN, (int)(sizeof EINSTEIN / sizeof *EINSTEIN) },
-  { "Euclid", EUCLID, (int)(sizeof EUCLID / sizeof *EUCLID) }, { "Dimensions", DIMS, (int)(sizeof DIMS / sizeof *DIMS) } };
+  { "Euclid", EUCLID, (int)(sizeof EUCLID / sizeof *EUCLID) }, { "Dimensions", DIMS, (int)(sizeof DIMS / sizeof *DIMS) },
+  { "Quantum", QUANTUM, (int)(sizeof QUANTUM / sizeof *QUANTUM) }, { "Cosmology", COSMO, (int)(sizeof COSMO / sizeof *COSMO) },
+  { "Physics Laws", PHYSICS, (int)(sizeof PHYSICS / sizeof *PHYSICS) }, { "Life & Earth", LIFE, (int)(sizeof LIFE / sizeof *LIFE) },
+  { "Chaos & Chance", CHAOS, (int)(sizeof CHAOS / sizeof *CHAOS) } };
 
 int th_sets(void) { return TH_SETS; }
 const char *th_set_name(int s) { return SET[s].name; }
@@ -129,7 +197,9 @@ const theory *th_get(int s, int i) { return &SET[s].t[i]; }
 void th_art(int s, int i) {
   switch (s) {
     case 0: th_art_string(i); break;   case 1: th_art_time(i); break;      case 2: th_art_travel(i); break;
-    case 3: th_art_einstein(i); break; case 4: th_art_euclid(i); break;    default: th_art_dims(i); break;
+    case 3: th_art_einstein(i); break; case 4: th_art_euclid(i); break;    case 5: th_art_dims(i); break;
+    case 6: th_art_quantum(i); break;  case 7: th_art_cosmo(i); break;       case 8: th_art_physics(i); break;
+    case 9: th_art_life(i); break;     default: th_art_chaos(i); break;
   }
 }
 
@@ -147,7 +217,7 @@ static void tick(uint32_t ms) {
   if (label_ms > 0) label_ms -= (int)ms;
   if (br_tick(ms)) { if (st == T_SETS) { st = T_LIST; itop = 0; } else if (st == T_LIST) show(); }
 }
-static void enter(void) { g_xtick = tick; st = T_SETS; }
+static void enter(void) { g_xtick = tick; st = T_SETS; set = 0; }
 static void key(int k) {
   int up = k == JK_BACK || k == JK_AC;
   if (st == T_SETS) { if (br_key(k, TH_SETS, &set)) { st = T_LIST; itop = 0; } }

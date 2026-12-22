@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { K_PIC, K_CRAFT, K_SIZES, K_MOON, K_SKY, K_WEIGHT, K_CALC };
+enum { K_PIC, K_CRAFT, K_SIZES, K_MOON, K_SKY, K_WEIGHT, K_CALC, K_PLAN };
 typedef void (*artfn)(int);
 typedef struct { const char *name; uint8_t kind, arg; artfn art; const char *fact[5]; int calc; } obj;
 typedef struct { const char *name; const obj *o; int n; } cat;
@@ -18,11 +18,11 @@ typedef struct { const char *name; const obj *o; int n; } cat;
 #define SD(n, a, ...) { n, K_PIC, a, art_shaula3d, { __VA_ARGS__ }, 0 }
 #define CR(n, a, ...) { n, K_CRAFT, a, NULL, { __VA_ARGS__ }, 0 }
 #define TOOL(n, k, c) { n, k, 0, NULL, { NULL }, c }
-enum { C_KEPLER, C_ESCAPE, C_LIGHT_KM, C_LIGHT_LY };
+enum { C_KEPLER, C_ESCAPE, C_LIGHT_KM, C_LIGHT_LY, C_SUN, C_MAG, C_PARX, C_ANG, C_SCOPE, C_Z, C_STAR, C_BH, C_JD };
 
 /* facts are "label|value"; at most 30 characters together */
 static const obj SKY[] = {
-  TOOL("Sky Map", K_SKY, 0), TOOL("Moon Phase", K_MOON, 0),
+  TOOL("Sky Map", K_SKY, 0), TOOL("Planets Tonight", K_PLAN, 0), TOOL("Moon Phase", K_MOON, 0),
   PL("Find Polaris", AP_FIND_POLARIS, "Start|Big Dipper", "Use|two end stars", "Follow|5 times the gap", "Polaris|marks north"),
   PL("Find Andromeda", AP_FIND_M31, "Start|Cassiopeia", "Target|M31 galaxy", "Needs|a dark sky", "Looks like|a faint smudge"),
   PL("Solar Eclipse", AP_ECLIPSE, "What|Moon covers Sun", "When|at new moon", "Seen|corona", "Safety|use eclipse filter"),
@@ -128,6 +128,8 @@ static const obj CRAFT[] = {
 static const obj CALC[] = {
   TOOL("Your Weight", K_WEIGHT, 0), TOOL("Light Travel (km)", K_CALC, C_LIGHT_KM), TOOL("Light Years", K_CALC, C_LIGHT_LY),
   TOOL("Kepler Orbit", K_CALC, C_KEPLER), TOOL("Escape Speed", K_CALC, C_ESCAPE),
+  TOOL("Sunrise & Sunset", K_CALC, C_SUN), TOOL("Magnitude & Distance", K_CALC, C_MAG), TOOL("Parallax", K_CALC, C_PARX), TOOL("Angular Size", K_CALC, C_ANG),
+  TOOL("Telescope", K_CALC, C_SCOPE), TOOL("Redshift", K_CALC, C_Z), TOOL("Star Power", K_CALC, C_STAR), TOOL("Black Hole", K_CALC, C_BH), TOOL("Julian Date", K_CALC, C_JD),
 };
 #define LEN(a) (int)(sizeof a / sizeof *a)
 #define CAT(n, a) { n, a, LEN(a) }
@@ -166,10 +168,19 @@ static void open_form(void) {
   static double place[6] = { 40, -74, 2026, 12, 15, 3 };
   const obj *o = cur();
   if (o->kind == K_MOON) { int y, m, d; jd_date(moon_jd, &y, &m, &d); double v[3] = { y, m, d }; set_form(3, DATE, v); }
-  else if (o->kind == K_SKY) set_form(6, PLACE, place);
+  else if (o->kind == K_SKY || o->kind == K_PLAN) set_form(6, PLACE, place);
   else if (o->calc == C_KEPLER) { static const double v[] = { 1, 0.0167, 0.25 }; set_form(3, KEP, v); }
   else if (o->calc == C_ESCAPE) { static const double v[] = { 5.972e24, 6.371e6 }; set_form(2, ESC, v); }
   else if (o->calc == C_LIGHT_KM) { static const double v[] = { 149597870.7 }; set_form(1, KM, v); }
+  else if (o->calc == C_SUN) { static const char *const L[] = { "Lat", "Lon", "Year", "Month", "Day" }; static const double v[] = { 40, -74, 2026, 12, 22 }; set_form(5, L, v); }
+  else if (o->calc == C_MAG) { static const char *const L[] = { "m apparent", "M absolute", "m other star" }; static const double v[] = { -1.46, 1.42, 0 }; set_form(3, L, v); }
+  else if (o->calc == C_PARX) { static const char *const L[] = { "Parallax (mas)" }; static const double v[] = { 768.5 }; set_form(1, L, v); }
+  else if (o->calc == C_ANG) { static const char *const L[] = { "Size (km)", "Distance (km)" }; static const double v[] = { 3474.8, 384400 }; set_form(2, L, v); }
+  else if (o->calc == C_SCOPE) { static const char *const L[] = { "Aperture mm", "Focal len mm", "Eyepiece mm", "Eyepiece FOV deg" }; static const double v[] = { 200, 1200, 25, 52 }; set_form(4, L, v); }
+  else if (o->calc == C_Z) { static const char *const L[] = { "z", "H0 km/s/Mpc" }; static const double v[] = { 0.1, 70 }; set_form(2, L, v); }
+  else if (o->calc == C_STAR) { static const char *const L[] = { "R (Sun = 1)", "T (K)" }; static const double v[] = { 1, 5772 }; set_form(2, L, v); }
+  else if (o->calc == C_BH) { static const char *const L[] = { "M (Sun = 1)" }; static const double v[] = { 10 }; set_form(1, L, v); }
+  else if (o->calc == C_JD) { static const char *const L[] = { "Year", "Month", "Day", "Hour UT" }; static const double v[] = { 2026, 12, 22, 12 }; set_form(4, L, v); }
   else { static const double v[] = { 2500000 }; set_form(1, LY, v); }
 }
 
@@ -192,6 +203,44 @@ static int calculate(int which, const double *in) {
     double r = a * (1 - e * cos(E)), nu = 2 * atan2(sqrt(1 + e) * sin(E / 2), sqrt(1 - e) * cos(E / 2)); if (nu < 0) nu += 2 * M_PI;
     out("Period (yr) =", T); out("Perihelion (AU)=", a * (1 - e)); out("Aphelion (AU) =", a * (1 + e)); out("r now (AU) =", r);
     out("True anomaly =", nu * 180 / M_PI); out("Speed (km/s) =", 29.78 * sqrt(2 / r - 1 / a));
+  } else if (which == C_SUN) {
+    double lat = in[0] * M_PI / 180, y = floor(in[2]), mo = floor(in[3]), dd = floor(in[4]); if (fabs(in[0]) > 90 || mo < 1 || mo > 12 || dd < 1 || dd > 31) return E_RANGE;
+    double n = julian(y, mo, dd) - julian(y, 1, 1) + 1, B = 2 * M_PI * (n - 81) / 364, eot = 9.87 * sin(2 * B) - 7.53 * cos(B) - 1.5 * sin(B);
+    double dec = -asin(0.39779 * cos((0.98565 * (n + 10) + 1.914 * sin(0.98565 * (n - 2) * M_PI / 180)) * M_PI / 180));
+    double ch = (sin(-0.833 * M_PI / 180) - sin(lat) * sin(dec)) / (cos(lat) * cos(dec)), noon = 12 - in[1] / 15 - eot / 60; char b[24];
+    out("Sun decl (deg)=", dec * 180 / M_PI);
+    if (ch > 1) rv_add_text(&RV, "Result =", "polar night"); else if (ch < -1) rv_add_text(&RV, "Result =", "midnight sun");
+    else { double h = acos(ch) * 12 / M_PI; double r = fmod(noon - h + 48, 24), t = fmod(noon + h + 48, 24);
+      snprintf(b, sizeof b, "%02d:%02d", (int)(r * 60 + .5) / 60 % 24, (int)(r * 60 + .5) % 60); rv_add_text(&RV, "Sunrise UT =", b);
+      snprintf(b, sizeof b, "%02d:%02d", (int)(t * 60 + .5) / 60 % 24, (int)(t * 60 + .5) % 60); rv_add_text(&RV, "Sunset UT =", b);
+      double nn = fmod(noon + 48, 24); snprintf(b, sizeof b, "%02d:%02d", (int)(nn * 60 + .5) / 60 % 24, (int)(nn * 60 + .5) % 60); rv_add_text(&RV, "Solar noon UT=", b);
+      snprintf(b, sizeof b, "%d h %02d min", (int)(2 * h), (int)(2 * h * 60 + .5) % 60); rv_add_text(&RV, "Day length =", b); }
+  } else if (which == C_MAG) {
+    double pc = pow(10, (in[0] - in[1] + 5) / 5); out("Distance (pc)=", pc); out("Distance (ly)=", pc * 3.26156); out("Brighter x =", pow(10, 0.4 * (in[2] - in[0])));
+    out("Luminosity xSun=", pow(10, 0.4 * (4.83 - in[1])));
+  } else if (which == C_PARX) {
+    if (in[0] <= 0) return E_ARG; double pc = 1000 / in[0]; out("Distance (pc)=", pc); out("Distance (ly)=", pc * 3.26156); out("Distance (AU)=", pc * 206264.806);
+  } else if (which == C_ANG) {
+    if (in[0] <= 0 || in[1] <= 0) return E_ARG; double a = 2 * atan(in[0] / (2 * in[1])) * 180 / M_PI; out("Degrees =", a); out("Arcminutes =", a * 60); out("Arcseconds =", a * 3600); out("Moon widths =", a * 60 / 31.08);
+  } else if (which == C_SCOPE) {
+    if (in[0] <= 0 || in[1] <= 0 || in[2] <= 0) return E_ARG; double mg = in[1] / in[2];
+    out("Magnification=", mg); out("Focal ratio f/ =", in[1] / in[0]); out("Exit pupil mm =", in[0] / mg); out("Limit mag =", 7.7 + 5 * log10(in[0] / 10)); out("Resolution \" =", 116 / in[0]);
+    out("Light vs eye x=", pow(in[0] / 7, 2)); out("True field deg=", in[3] / mg);
+  } else if (which == C_Z) {
+    if (in[0] <= -0.99 || in[1] <= 0) return E_ARG; double q = (1 + in[0]) * (1 + in[0]), b = (q - 1) / (q + 1), c = 299792.458;
+    out("Speed / c =", b); out("Speed (km/s)=", b * c); out("Distance (Mpc)=", c * in[0] / in[1]); out("Distance (Gly)=", c * in[0] / in[1] * 3.26156e-3);
+    rv_add_text(&RV, "Note =", "Hubble law, z<0.1");
+  } else if (which == C_STAR) {
+    if (in[0] <= 0 || in[1] <= 0) return E_ARG; double L = in[0] * in[0] * pow(in[1] / 5772, 4), T = in[1];
+    out("Luminosity xSun=", L); out("Peak (nm) =", 2.8978e6 / T); out("Abs bol mag =", 4.74 - 2.5 * log10(L));
+    rv_add_text(&RV, "Class =", T >= 30000 ? "O" : T >= 10000 ? "B" : T >= 7500 ? "A" : T >= 6000 ? "F" : T >= 5200 ? "G" : T >= 3700 ? "K" : "M");
+  } else if (which == C_BH) {
+    if (in[0] <= 0) return E_ARG; double Mk = in[0] * 1.98847e30, G = 6.6743e-11, c = 299792458, rs = 2 * G * Mk / c / c;
+    out("Radius (km) =", rs / 1000); out("Hawking T (K) =", 6.17e-8 / in[0]); out("Lifetime (yr) =", 2.1e67 * pow(in[0], 3)); out("Density kg/m3 =", Mk / (4.0 / 3 * M_PI * rs * rs * rs));
+  } else if (which == C_JD) {
+    double y = floor(in[0]), m = floor(in[1]), d = floor(in[2]); if (m < 1 || m > 12 || d < 1 || d > 31 || in[3] < 0 || in[3] >= 24) return E_RANGE;
+    double jd = julian(y, m, d + in[3] / 24); static const char *const W[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+    out("Julian date =", jd); out("MJD =", jd - 2400000.5); rv_add_text(&RV, "Weekday =", W[(int)fmod(floor(julian(y, m, d) + 1.5), 7)]); out("Day of year =", julian(y, m, d) - julian(y, 1, 1) + 1);
   } else {
     if (in[0] <= 0 || in[1] <= 0) return E_ARG;
     double G = 6.6743e-11; out("v escape (m/s) =", sqrt(2 * G * in[0] / in[1])); out("g (m/s2) =", G * in[0] / (in[1] * in[1])); out("v orbit (m/s) =", sqrt(G * in[0] / in[1]));
@@ -208,7 +257,7 @@ static const struct { const char *n; double ra, dec; float mag; } BRIGHT[] = {  
   {"Regulus",10.140,11.97,1.35},{"Adhara",6.977,-28.97,1.50},{"Castor",7.577,31.89,1.58},{"Shaula",17.560,-37.10,1.63},{"Gacrux",12.519,-57.11,1.64},
   {"Bellatrix",5.419,6.35,1.64},{"Elnath",5.438,28.61,1.65},{"Alnilam",5.604,-1.20,1.69},{"Alnair",22.137,-46.96,1.74},{"Alioth",12.900,55.96,1.76},
   {"Dubhe",11.062,61.75,1.79},{"Mirfak",3.405,49.86,1.79},{"Kaus Aust.",18.403,-34.38,1.85},{"Sargas",17.622,-43.00,1.86},{"Polaris",2.530,89.26,1.98} };
-static double lst, latr;
+static double lst, latr, sky_jd; static int sky_dh;
 static void altaz(double ra, double dec, double *alt, double *az) {
   double H = (lst - ra) * 15 * M_PI / 180, d = dec * M_PI / 180;
   *alt = asin(sin(latr) * sin(d) + cos(latr) * cos(d) * cos(H)) * 180 / M_PI;
@@ -216,7 +265,7 @@ static void altaz(double ra, double dec, double *alt, double *az) {
 }
 static void sky_setup(void) {
   latr = F.val[0] * M_PI / 180;
-  double jd = julian(F.val[2], F.val[3], F.val[4] + F.val[5] / 24);
+  double jd = julian(F.val[2], F.val[3], F.val[4] + (F.val[5] + sky_dh) / 24); sky_jd = jd;
   double g = fmod(18.697374558 + 24.06570982441908 * (jd - 2451545.0), 24);
   lst = fmod(g + F.val[1] / 15, 24); if (lst < 0) lst += 24;
 }
@@ -250,7 +299,33 @@ static void sky_draw(void) {
     if (tx < 0 || clash) continue;
     gfx_text(&jy_fontS, tx, ty, BRIGHT[i].n, 2); lx[nl] = tx; ly[nl] = ty; lw[nl] = w; nl++;
   }
+  { static const char *const AB[EB_COUNT] = { "Su", "Mo", "Me", "Ve", "Ma", "Ju", "Sa" };           /* Sun, Moon and planets */
+    for (int b = 0; b < EB_COUNT; b++) {
+      double rah, decd, dist, alt, az; ephem_body(b, sky_jd, &rah, &decd, &dist); altaz(rah, decd, &alt, &az);
+      if (b == EB_MOON) alt -= asin(1 / dist) * 180 / M_PI * cos(alt * M_PI / 180);
+      if (alt <= 0) continue; int x = sx(az), y = sy(alt), r = b <= EB_MOON ? 3 : 2; if (x < 3 || x > 188) continue;
+      for (int a = -r; a <= r; a++) for (int c = -r; c <= r; c++) { int d2 = a * a + c * c; if (d2 <= r * r + 1) gfx_px(x + a, y + c, b == EB_MOON ? (d2 >= (r - 1) * (r - 1) ? 2 : 0) : 2); }
+      if (b == EB_SUN) for (int k = 0; k < 8; k++) { double t = k * M_PI / 4; gfx_px(x + (int)lround(5 * cos(t)), y + (int)lround(5 * sin(t)), 2); }
+      int w = gfx_text_w(&jy_fontS, AB[b]); gfx_fill(x + r + 1, y - 9, w + 1, 8, 0); gfx_text(&jy_fontS, x + r + 2, y - 9, AB[b], 2); } }
+  { char t[24]; double h = fmod(F.val[5] + sky_dh + 240, 24); snprintf(t, sizeof t, "%02d:%02d UT", (int)h, (int)((h - (int)h) * 60 + .5) % 60);
+    int w = gfx_text_w(&jy_fontS, t); gfx_fill(191 - w - 2, 9, w + 3, 9, 0); gfx_text(&jy_fontS, 191 - w, 10, t, 2); }
   gfx_noclip();
+}
+
+/* ---- planets tonight: where the Sun, Moon and planets are for the place and time in the form ---- */
+static void hm(double h, char *b, size_t n) { h = fmod(h + 48, 24); int m = (int)(h * 60 + .5); snprintf(b, n, "%02d:%02d", m / 60 % 24, m % 60); }
+static void planets_result(void) {
+  sky_dh = 0; sky_setup(); rv_clear(&RV); double sra, sdec, sd; ephem_body(EB_SUN, sky_jd, &sra, &sdec, &sd);
+  for (int b = 0; b < EB_COUNT; b++) {
+    double ra, dec, dist, alt, az; ephem_body(b, sky_jd, &ra, &dec, &dist); altaz(ra, dec, &alt, &az);
+    if (b == EB_MOON) alt -= asin(1 / dist) * 180 / M_PI * cos(alt * M_PI / 180);
+    char v[48], r1[12] = "--", r2[12] = "--", nm[24]; double ch = (sin((b == EB_SUN ? -0.833 : b == EB_MOON ? 0.125 : -0.57) * M_PI / 180) - sin(latr) * sin(dec * M_PI / 180)) / (cos(latr) * cos(dec * M_PI / 180));
+    if (ch <= 1 && ch >= -1) { double H = acos(ch) * 12 / M_PI, tr = F.val[5] + (ra - lst) / 1.0027379; hm(tr - H / 1.0027379, r1, sizeof r1); hm(tr + H / 1.0027379, r2, sizeof r2); }
+    else if (ch < -1) { snprintf(r1, sizeof r1, "up"); snprintf(r2, sizeof r2, "always"); }
+    if (b == EB_MOON) { double c = sin(dec * M_PI / 180) * sin(sdec * M_PI / 180) + cos(dec * M_PI / 180) * cos(sdec * M_PI / 180) * cos((ra - sra) * M_PI / 12); snprintf(nm, sizeof nm, "Moon %.0f%% lit", 50 * (1 - c)); }
+    else snprintf(nm, sizeof nm, "%s", ephem_name(b));
+    snprintf(v, sizeof v, "%+.0f az%.0f %s-%s", alt, az, r1, r2); rv_add_text(&RV, nm, v);
+  }
 }
 
 /* ---- drawing ---- */
@@ -305,6 +380,7 @@ static void view(void) {
   else if (o->kind == K_WEIGHT) weight_view();
   else if (o->kind == K_SKY) { sky_setup(); sky_draw(); }
   titlebar(o->name);
+  if (st == S_VIEW && o->kind == K_SKY && hint_ms > 0) chip("\xe2\x97\x80\xe2\x96\xb6 turn  \xe2\x96\xb2\xe2\x96\xbc time  EXE: place");
   if (st == S_VIEW && (o->kind == K_PIC || o->kind == K_CRAFT)) {
     if (is3d(o)) chip(hint_ms > 2200 ? "\xe2\x97\x80\xe2\x96\xb6\xe2\x96\xb2\xe2\x96\xbc turn   +/- zoom" : paused ? "EXE: details  DEL: reset  0: play" : "EXE: details  DEL: reset  0: pause");
     else chip(paused ? "EXE: details   0: play" : "EXE: details   0: pause");
@@ -326,16 +402,16 @@ static void draw(void) {
 static void open_obj(void) {
   const obj *o = cur();
   hint_ms = 4200; cyaw = cpitch = 0; czoom = 1;
-  if (o->kind == K_CALC || o->kind == K_SKY) open_form(); else st = S_VIEW;
+  if (o->kind == K_CALC || o->kind == K_SKY || o->kind == K_PLAN) open_form(); else st = S_VIEW;
 }
 static void form_done(void) {
   const obj *o = cur();
   if (o->kind == K_MOON) {
     if (F.val[0] < 1 || F.val[0] > 9999 || F.val[1] < 1 || F.val[1] > 12 || F.val[2] < 1 || F.val[2] > 31) { ui_error(E_RANGE, 0); return; }
     moon_jd = julian(floor(F.val[0]), floor(F.val[1]), floor(F.val[2])) + .5; st = S_VIEW;
-  } else if (o->kind == K_SKY) {
+  } else if (o->kind == K_SKY || o->kind == K_PLAN) {
     if (F.val[0] < -90 || F.val[0] > 90 || F.val[3] < 1 || F.val[3] > 12) { ui_error(E_RANGE, 0); return; }
-    st = S_VIEW;
+    if (o->kind == K_PLAN) { planets_result(); st = S_RESULT; } else { sky_dh = 0; st = S_VIEW; }
   } else {
     int e = calculate(o->calc, F.val); if (e) { ui_error(e, 0); return; }
     st = S_RESULT;
@@ -357,6 +433,7 @@ static void key(int k) {
       if (up) { st = st == S_FACTS ? S_VIEW : o->kind == K_SKY ? S_FORM : S_ITEMS; break; }
       if (st == S_FACTS) { if (k == JK_OK || k == JK_EXE) st = S_VIEW; break; }
       int d3 = is3d(o), dx = (k == JK_RIGHT) - (k == JK_LEFT), dy = (k == JK_DOWN) - (k == JK_UP);
+      if (k == JK_DEL && o->kind == K_SKY) { sky_dh = 0; facing = 180; break; }
       if (k == JK_0 && (o->kind == K_PIC || o->kind == K_CRAFT)) { paused = !paused; break; }
       if (k == JK_DEL && d3) { cyaw = cpitch = 0; czoom = 1; if (o->kind == K_CRAFT) spin = .6; break; }          /* back to the starting view */
       if ((k == JK_ADD || k == JK_SUB) && d3) {
@@ -365,7 +442,7 @@ static void key(int k) {
       if (dx || dy) {
         if (o->kind == K_CRAFT) { spin += .3 * dx; cpitch += .12 * dy; if (cpitch > .7) cpitch = .7; if (cpitch < -.7) cpitch = -.7; }
         else if (d3) { cyaw += .25 * dx; cpitch += .2 * dy; if (cpitch > 1.3) cpitch = 1.3; if (cpitch < -1.3) cpitch = -1.3; }
-        else if (o->kind == K_SKY) facing = (facing + 360 + 15 * dx) % 360;
+        else if (o->kind == K_SKY) { facing = (facing + 360 + 15 * dx) % 360; sky_dh -= dy; }
         else if (o->kind == K_MOON) moon_jd += dx - 7 * dy;                              /* right: next day, up: next week */
         else if (o->kind == K_WEIGHT) { mass += 5 * dx - 25 * dy; if (mass < 5) mass = 5; if (mass > 300) mass = 300; }
         break;

@@ -915,11 +915,11 @@ key left left left left left left left left left left left left left left left l
 key right right right right right right right right right right right right right right right right right right right right
 key ok
 type 1
-type 2
+type 3
 shot gallery/60_astro_moon.png lcd
 key ac ac
 type 1
-key exe exe exe exe exe exe exe
+key exe exe exe exe exe exe
 shot gallery/60b_sky_map.png lcd
 key home
 key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
@@ -1157,3 +1157,132 @@ shot gallery/65j_shaula_orbits_3d.png lcd
 key left left left left up up
 shot gallery/65k_shaula_orbits_3d_turned.png lcd
 key home
+
+# ---- new Theories sets: Quantum, Cosmology, Physics Laws, Life & Earth, Chaos & Chance ----
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down ok
+shot gallery/66_theories_quantum_list.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down ok
+type 2
+shot gallery/66a_quantum_uncertainty.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down ok
+type 4
+shot gallery/66b_quantum_tunnelling.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down ok
+type 9
+shot gallery/66c_quantum_blackbody.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down ok
+type 2
+shot gallery/67_cosmology_inflation.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down ok
+type 4
+shot gallery/67a_cosmology_hubble.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down ok
+type 8
+shot gallery/67b_cosmology_composition.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down down ok
+type 5
+shot gallery/68_physics_kepler.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down down ok
+type 2
+shot gallery/68a_physics_newton_2nd.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down down down ok
+type 3
+shot gallery/69_life_dna.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right right right
+key ok
+key down down down down down down down down down down ok
+type 2
+shot gallery/69a_chaos_lorenz.png lcd
+
+# ---- astronomy upgrade: planets, time control, new calculators ----
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 1
+type 1
+key exe exe exe exe exe exe
+key up up up
+shot gallery/75_sky_map_planets_later.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 1
+type 2
+key exe exe exe exe exe exe
+shot gallery/75a_planets_tonight.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 8
+type 6
+key exe exe exe exe exe
+shot gallery/75b_sunrise_sunset.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 8
+key down down down down down down down down down ok
+key exe exe exe exe
+shot gallery/75c_telescope.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 8
+key down down down down down down down down down down down down ok
+key exe
+shot gallery/75d_black_hole.png lcd
+key home
+key left left left left left left left left left left left left left left left left left left left left left left left left left left left left left left
+key right right right right right right right right right right right right right right right right right right right right
+key ok
+type 8
+key down down down down down down down down down down down down down ok
+key exe exe exe exe
+shot gallery/75e_julian_date.png lcd

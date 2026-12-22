@@ -13,6 +13,10 @@ void art_constellation(int i);   /* 0..NCON-1 */
 void art_craft(int which, double spin);  /* AC_* */
 void art_moon(double age_days);
 void art_sizes(void);
+/* Sun, Moon and planets (ephem.c) */
+enum { EB_SUN, EB_MOON, EB_MERCURY, EB_VENUS, EB_MARS, EB_JUPITER, EB_SATURN, EB_COUNT };
+void ephem_body(int b, double jd, double *ra_h, double *dec_deg, double *dist);   /* RA hours, Dec degrees, distance AU (Moon: Earth radii) */
+const char *ephem_name(int b);
 /* Sky map: constellation catalogue positions */
 int  con_count(int c);
 void con_star(int c, int i, double *ra_h, double *dec_deg, double *mag);
