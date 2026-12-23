@@ -20,10 +20,11 @@ void mem_reset_all(void) {
 }
 /* programs and user molecules are saved after the main image; the apps provide these (weak stubs let the core tests link without them) */
 __attribute__((weak)) size_t prog_persist_size(void) { return 0; } __attribute__((weak)) void prog_persist_save(void *b) { (void)b; } __attribute__((weak)) void prog_persist_load(const void *b) { (void)b; }
+__attribute__((weak)) size_t prot_persist_size(void) { return 0; } __attribute__((weak)) void prot_persist_save(void *b) { (void)b; } __attribute__((weak)) void prot_persist_load(const void *b) { (void)b; }
 __attribute__((weak)) size_t mol_persist_size(void) { return 0; } __attribute__((weak)) void mol_persist_save(void *b) { (void)b; } __attribute__((weak)) void mol_persist_load(const void *b) { (void)b; }
-size_t jy_persist_size(void) { return sizeof M + 8 + prog_persist_size() + mol_persist_size(); }
-void jy_persist_save(void *buf) { memcpy(buf, "JELY0002", 8); memcpy((char *)buf + 8, &M, sizeof M); prog_persist_save((char *)buf + 8 + sizeof M); mol_persist_save((char *)buf + 8 + sizeof M + prog_persist_size()); }
+size_t jy_persist_size(void) { return sizeof M + 8 + prog_persist_size() + mol_persist_size() + prot_persist_size(); }
+void jy_persist_save(void *buf) { memcpy(buf, "JELY0002", 8); memcpy((char *)buf + 8, &M, sizeof M); prog_persist_save((char *)buf + 8 + sizeof M); mol_persist_save((char *)buf + 8 + sizeof M + prog_persist_size()); prot_persist_save((char *)buf + 8 + sizeof M + prog_persist_size() + mol_persist_size()); }
 bool jy_persist_load(const void *buf, size_t n) {
-  if (n < jy_persist_size() || memcmp(buf, "JELY0002", 8)) return false;
-  memcpy(&M, (const char *)buf + 8, sizeof M); prog_persist_load((const char *)buf + 8 + sizeof M); mol_persist_load((const char *)buf + 8 + sizeof M + prog_persist_size()); return true;
+  if (n < jy_persist_size() - prot_persist_size() || memcmp(buf, "JELY0002", 8)) return false;
+  memcpy(&M, (const char *)buf + 8, sizeof M); prog_persist_load((const char *)buf + 8 + sizeof M); mol_persist_load((const char *)buf + 8 + sizeof M + prog_persist_size()); if (n >= jy_persist_size()) prot_persist_load((const char *)buf + 8 + sizeof M + prog_persist_size() + mol_persist_size()); return true;
 }

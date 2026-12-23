@@ -12,9 +12,9 @@ int (*jy_host_battery)(void); void (*jy_host_flush)(void); int (*jy_host_usb)(in
 static uint32_t blink_ms = 0;
 const char *const APP_NAME[APP_COUNT] = { "Calculate", "Statistics", "Distribution", "Spreadsheet", "Table", "Equation", "Inequality",
   "Complex", "Base-N", "Matrix", "Vector", "Ratio", "Math Box", "Graph", "Graph 3D", "Calculus", "Number", "Hyp. Test",
-  "Logic", "Molecules", "Astronomy", "Patterns", "Theories", "Program", "System", "Lin Algebra" };
+  "Logic", "Molecules", "Astronomy", "Patterns", "Theories", "Protein", "Program", "System", "Lin Algebra" };
 const appvt *APPS[APP_COUNT] = { &app_calc, &app_stat, &app_dist, &app_sheet, &app_table, &app_eq, &app_ineq, &app_cplx, &app_base, &app_mat, &app_vec, &app_ratio, &app_mbox,
-  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_logic, &app_mol, &app_ast, &app_patt, &app_theo, &app_prog, &app_sys, &app_lin };
+  &app_graph, &app_g3d, &app_cal, &app_num, &app_tst, &app_logic, &app_mol, &app_ast, &app_patt, &app_theo, &app_prot, &app_prog, &app_sys, &app_lin };
 enum { OV_NONE, OV_MENU, OV_ERROR, OV_CONTRAST, OV_GETSTARTED, OV_QR, OV_INPUT, OV_MSG, OV_CONFIRM };
 static int home_sel = 0;
 
@@ -280,6 +280,7 @@ static void icon(int k, int x, int y) { /* 24x16 pictograms, original artwork */
       gfx_vline(x + 7, y + 2, y + 13, 2); gfx_hline(x + 7, x + 12, y + 2, 2); gfx_hline(x + 7, x + 12, y + 13, 2);
       for (int a = -90; a <= 90; a += 12) { double t = a * 3.14159265 / 180; gfx_px(x + 12 + (int)lround(5.5 * cos(t)), y + 7 + (int)lround(5.5 * sin(t) + 0.5), 2); }
       gfx_hline(x + 1, x + 7, y + 5, 2); gfx_hline(x + 1, x + 7, y + 10, 2); gfx_hline(x + 18, x + 23, y + 8, 2); break; }
+    case APP_PROT: for (int i = 0; i < 17; i++) { int px = x + 4 + i, py = y + 8 + (int)lround(4 * sin(i * .9)); gfx_line(px, py - 1, px, py + 2, 2); } break;
     case APP_MOL: { /* benzene ring with a double bond and two atoms */
       static const int HX[6][2] = { {8,2},{14,5},{14,11},{8,14},{2,11},{2,5} };
       for (int i = 0; i < 6; i++) gfx_line(x + HX[i][0], y + HX[i][1], x + HX[(i + 1) % 6][0], y + HX[(i + 1) % 6][1], 2);

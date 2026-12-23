@@ -157,7 +157,7 @@ enum { SC_HOME, SC_APP };
 /* HOME order, grouped by subject. Apps from APP_HOME on have no HOME tile (opened from inside another app). */
 enum { APP_CALC, APP_STAT, APP_DIST, APP_SHEET, APP_TABLE, APP_EQ, APP_INEQ, APP_CPLX, APP_BASE, APP_MAT, APP_VEC, APP_RATIO, APP_MBOX,
        APP_GRAPH, APP_G3D, APP_CAL, APP_NUM, APP_TST, APP_LOGIC,
-       APP_MOL, APP_AST, APP_PATT, APP_THEO,
+       APP_MOL, APP_AST, APP_PATT, APP_THEO, APP_PROT,
        APP_PROG, APP_SYS,
        APP_HOME, APP_LIN = APP_HOME, APP_COUNT };
 extern const char *const APP_NAME[];
@@ -223,7 +223,7 @@ typedef struct {
 extern const appvt *APPS[APP_COUNT];
 extern int  g_menu_cb;
 extern const appvt app_calc, app_stat, app_dist, app_sheet, app_table, app_eq, app_ineq, app_cplx,
-                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_logic, app_mol, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_theo, app_sys, app_prog;
+                    app_base, app_mat, app_vec, app_ratio, app_mbox, app_num, app_logic, app_mol, app_tst, app_cal, app_graph, app_g3d, app_lin, app_ast, app_patt, app_theo, app_prot, app_sys, app_prog;
 extern const char *g_egg;                  /* Easter-egg hint shown under a result */
 extern int g_fullscreen, g_exam;                    /* scene apps hide the status bar */
 double xfev(const tok *t, int n, double x, double y, double z);   /* evaluate tokens with x,y,z set, in radians */
@@ -318,5 +318,6 @@ int  pt_key(ptext *p, int key);        /* 1 accepted (EXE), -1 cancelled (BACK),
 void pt_draw(ptext *p, int y0);        /* text (2 lines) from y0, palette strip at the bottom */
 /* program persistence (app_prog.c) and user molecules (app_mol.c) are saved after the main memory image */
 size_t prog_persist_size(void); void prog_persist_save(void *b); void prog_persist_load(const void *b);
+size_t prot_persist_size(void);  void prot_persist_save(void *b);  void prot_persist_load(const void *b);
 size_t mol_persist_size(void);  void mol_persist_save(void *b);  void mol_persist_load(const void *b);
 #endif
